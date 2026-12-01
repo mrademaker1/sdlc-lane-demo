@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task board (demo)</title>
+  <style>
+    /* Light and dark both readable. Lines and labels use mid-tone #64748b. */
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --line: #64748b; --accent: #2563eb; --error: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --line: #64748b; --accent: #60a5fa; --error: #f87171; }
+    }
+    body { margin: 0; padding: 1.5rem; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    h1 { margin-top: 0; }
+    #board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .column { border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem; }
+    .column h2 { margin: 0 0 0.75rem; font-size: 1rem; color: var(--line); text-transform: uppercase; }
+    .card { display: block; width: 100%; text-align: left; margin-bottom: 0.5rem; padding: 0.6rem;
+            background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font: inherit; }
+    .card:hover, .card:focus-visible { outline: 2px solid var(--accent); }
+    dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 8px; min-width: 20rem; }
+    label { display: block; margin-bottom: 0.75rem; color: var(--line); }
+    input, textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 0.25rem; padding: 0.4rem;
+                      background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+    .error { color: var(--error); min-height: 1.2rem; }
+    .actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+    button.action { padding: 0.4rem 0.9rem; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--text); cursor: pointer; font: inherit; }
+  </style>
+</head>
+<body>
+  <h1>Task board</h1>
+  <div id="board"></div>
+
+  <!-- Edit window: opens when a card is clicked. -->
+  <dialog id="edit-window" aria-labelledby="edit-heading">
+    <form id="edit-form" method="dialog">
+      <h2 id="edit-heading">Edit card</h2>
+      <label>Title <input id="edit-title" name="title" required></label>
+      <label>Description <textarea id="edit-description" name="description" rows="3"></textarea></label>
+      <div class="error" id="edit-error" role="alert"></div>
+      <div class="actions">
+        <button type="button" class="action" id="edit-cancel">Cancel</button>
+        <button type="submit" class="action" id="edit-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "sdlc-lane-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Demo of a low-risk SDLC lane. Dummy data only.",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --test tests/unit/*.test.js",
+    "test:browser": "playwright test",
+    "spec-check": "node scripts/spec-check.mjs",
+    "criteria-gate": "node scripts/criteria-gate.mjs",
+    "serve": "node scripts/serve.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "eslint": "10.15.0",
+    "globals": "17.14.0"
+  }
+}

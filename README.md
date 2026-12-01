@@ -1,0 +1,49 @@
+# sdlc-lane-demo
+
+A working demo of a low-risk SDLC lane. An approved spec goes through three agents and automated checks to a live GitHub Pages site.
+
+- Demo app: a static task board. Dummy data only. No build step.
+- Rule: demo-friendly over bulletproof. Fast, consistent, few checks.
+- Background: `docs/tier1-picture.md` (the picture), `docs/tier2-script.md` (the story), `docs/tier3a-plan.md` (this build).
+
+## One-time setup (Matt)
+1. `npm install` (installs ESLint and Playwright from `package.json`, writes `package-lock.json`).
+2. `npx playwright install chromium` (downloads the Chromium browser Playwright drives).
+3. Replace `@OWNER-PLACEHOLDER` in `.github/CODEOWNERS` with your GitHub handle.
+4. Create the public GitHub repo (empty).
+5. In the repo settings: Pages, source "GitHub Actions". Do this BEFORE the first push, or the first deploy fails (re-run it from the Actions tab).
+6. Push `main`.
+7. Run the pipeline once with a trivial spec (dry run). Time each step.
+
+## Scenario A: add a due date (live)
+1. **Write the spec.** Copy `demo/SPEC-014-due-date.md` to `specs/SPEC-014-due-date.md`. It is pre-written. Show it.
+2. **QA review.** Change `QA review: pending` to `QA review: approved`. You are playing QA.
+3. **Spec check.** `node scripts/spec-check.mjs` (runs the spec check on every spec in `specs/`; fails with the reason if a part is missing).
+4. **Builder agent.** In Claude Code: ask the `builder` agent to build SPEC-014 on branch `spec-014-due-date`.
+5. **Test agent.** Ask the `test-writer` agent to write tests for SPEC-014.
+6. **Code checks.** Run `npm test` (unit), `npm run lint` and `npm run test:browser` locally. Each needs the npm install from setup; the browser tests need local port binding. If one fails, re-run the builder with the failing output. Stated rule: after 3 tries a person is called.
+7. **Reviewer agent.** Ask the `reviewer` agent to review before opening the PR. Needs `Approved`.
+8. **Commit and push the branch.** Commit `specs/SPEC-014-due-date.md`, the code and the tests together. If `specs/` is missing from the commit, the checks pass having checked nothing. Then open the PR. The checks workflow runs: spec check, lint, unit tests, security scan, browser tests, criteria gate. Target: under ~4 minutes.
+9. **Merge.** The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows.
+
+## Run locally
+- `npm test`: unit tests.
+- `npm run lint`: ESLint.
+- `npm run serve`: static server on `http://127.0.0.1:4173` (this machine only).
+- `npm run test:browser`: Playwright, Chromium only.
+- `npm run spec-check` and `npm run criteria-gate`: the QA-designed gates.
+
+## Say these on stage (honest simplifications)
+- QA approval is a line in the spec. Matt is the only person in the repo.
+- CODEOWNERS marks QA-owned files but cannot force a second reviewer in a one-person repo.
+- "The test agent doesn't read the code" is an instruction, not a lock.
+- The criteria gate checks each criterion is named in a test title. It does not run the tests. CI runs it after the tests pass.
+- Staging is the PR workflow serving the site, not a separate deployed site.
+- The "3 tries" rule is stated, not coded.
+- Nothing blocks a merge on red checks until a branch ruleset requires them. That is not part of 3a.
+- The criteria gate also counts skipped or commented-out tests as "named". It proves the ID is referenced, not that the test ran.
+
+## Who owns what
+- QA-owned: `quality/`, `scripts/`, `.github/`. Changes need QA review.
+- Product code: `site/`. Changes do not.
+- Not built yet (later slices): production signal, rollback, escape issue (3b); traceability page (3c); scenario B.

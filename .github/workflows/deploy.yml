@@ -1,0 +1,52 @@
+# Deploy: on merge (push) to main, publish ./site to GitHub Pages. No build step.
+# Pages source must be set to "GitHub Actions" in the repo settings (Matt does this).
+#
+# Pinned actions (full commit SHA; looked up with `git ls-remote` on 2026-11-25,
+# cross-checked against each official repo's latest release):
+#   actions/checkout               v7.0.1  3d3c42e5aac5ba805825da76410c181273ba90b1
+#   actions/upload-pages-artifact  v5.0.0  fc324d3547104276b827a68afc52ff2a11cc49c9
+#   actions/deploy-pages           v5.0.1  368f82528645a54fb793d4d04e342629a3f51346
+name: deploy
+
+on:
+  # Every merge to main.
+  push:
+    branches: [main]
+  # Manual re-run from the Actions tab.
+  workflow_dispatch:
+
+# Only what Pages deploy needs. Nothing else.
+permissions:
+  pages: write
+  id-token: write
+  contents: read
+
+# One deploy at a time. Let a running deploy finish rather than cancel it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Get the merged code.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Package ./site as the Pages artifact, as-is.
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+      # Publish the artifact.
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,7 @@
+[
+  { "id": "c1", "title": "Draft release notes", "description": "Summarise this sprint for the team.", "column": "todo" },
+  { "id": "c2", "title": "Fix login typo", "description": "The sign-in page says 'Sing in'.", "column": "todo" },
+  { "id": "c3", "title": "Update onboarding doc", "description": "Add the new laptop setup steps.", "column": "doing" },
+  { "id": "c4", "title": "Review vendor invoice", "description": "Dummy invoice, demo data only.", "column": "doing" },
+  { "id": "c5", "title": "Archive old tickets", "description": "Close anything untouched for 90 days.", "column": "done" }
+]
