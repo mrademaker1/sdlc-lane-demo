@@ -7,3 +7,5 @@ test-results
 .DS_Store
 # Personal Claude Code instructions, kept on this machine only
 CLAUDE.local.md
+# personal config
+.claude/settings.local.json
