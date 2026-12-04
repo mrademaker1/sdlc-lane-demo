@@ -6,14 +6,13 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 - Rule: demo-friendly over bulletproof. Fast, consistent, few checks.
 - Background: `docs/tier1-picture.md` (the picture), `docs/tier2-script.md` (the story), `docs/tier3a-plan.md` (this build).
 
-## One-time setup (Matt)
-1. `npm install` (installs ESLint and Playwright from `package.json`, writes `package-lock.json`).
+## One-time setup (repo owner)
+1. `npm install` (installs ESLint and Playwright from `package.json`, writes `package-lock.json`). If a sandbox blocks the default npm cache, use `npm install --cache "$TMPDIR/npm-cache"` instead: `--cache` points npm at a writable directory for that run only and leaves your global npm config alone.
 2. `npx playwright install chromium` (downloads the Chromium browser Playwright drives).
-3. Replace `@OWNER-PLACEHOLDER` in `.github/CODEOWNERS` with your GitHub handle.
-4. Create the public GitHub repo (empty).
-5. In the repo settings: Pages, source "GitHub Actions". Do this BEFORE the first push, or the first deploy fails (re-run it from the Actions tab).
-6. Push `main`.
-7. Run the pipeline once with a trivial spec (dry run). Time each step.
+3. Create the public GitHub repo (empty).
+4. In the repo settings: Pages, source "GitHub Actions". Do this BEFORE the first push, or the first deploy fails (re-run it from the Actions tab).
+5. Push `main`.
+6. Run the pipeline once with a trivial spec (dry run). Time each step.
 
 ## Scenario A: add a due date (live)
 1. **Write the spec.** Copy `demo/SPEC-014-due-date.md` to `specs/SPEC-014-due-date.md`. It is pre-written. Show it.
@@ -30,11 +29,11 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 - `npm test`: unit tests.
 - `npm run lint`: ESLint.
 - `npm run serve`: static server on `http://127.0.0.1:4173` (this machine only).
-- `npm run test:browser`: Playwright, Chromium only.
+- `npm run test:browser`: Playwright, Chromium only. Run this in a terminal. A sandboxed agent session may be blocked from binding a local port, which the test server needs.
 - `npm run spec-check` and `npm run criteria-gate`: the QA-designed gates.
 
 ## Say these on stage (honest simplifications)
-- QA approval is a line in the spec. Matt is the only person in the repo.
+- QA approval is a line in the spec. The repo owner is the only person in the repo.
 - CODEOWNERS marks QA-owned files but cannot force a second reviewer in a one-person repo.
 - "The test agent doesn't read the code" is an instruction, not a lock.
 - The criteria gate checks each criterion is named in a test title. It does not run the tests. CI runs it after the tests pass.

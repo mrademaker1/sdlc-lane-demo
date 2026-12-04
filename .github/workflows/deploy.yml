@@ -1,5 +1,5 @@
 # Deploy: on merge (push) to main, publish ./site to GitHub Pages. No build step.
-# Pages source must be set to "GitHub Actions" in the repo settings (Matt does this).
+# Pages source must be set to "GitHub Actions" in the repo settings (the repo owner does this).
 #
 # Pinned actions (full commit SHA; looked up with `git ls-remote` on 2026-11-25,
 # cross-checked against each official repo's latest release):

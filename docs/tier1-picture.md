@@ -50,7 +50,7 @@ flowchart TD
 
 ## 2. Who qualifies for this lane
 
-Based on the draft risk framework (Ray, first pass, nothing decided). Simplified here; the framework has the full questions.
+Based on the draft risk framework (first pass, nothing decided). Simplified here; the framework has the full questions.
 
 ```mermaid
 flowchart TD
