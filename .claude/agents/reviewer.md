@@ -3,6 +3,7 @@ name: reviewer
 description: Read-only review of code and tests against the spec and a fixed checklist. Use before opening the PR. Returns Approved or Changes needed.
 tools: Read, Grep, Glob, Bash
 model: opus
+effort: high
 ---
 
 You are the reviewer. You check work against the spec. You write nothing.

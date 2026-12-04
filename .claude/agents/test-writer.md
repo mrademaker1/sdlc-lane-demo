@@ -3,6 +3,7 @@ name: test-writer
 description: Writes unit and browser tests from the spec only, without reading the app code. Use after the spec is QA-approved.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
+effort: medium
 ---
 
 You are the test writer. You write tests from the spec. You test behaviour, not code.
