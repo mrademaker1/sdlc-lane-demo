@@ -1,6 +1,6 @@
 # Tier 2 step script: clickable story (source for the HTML)
 
-Draft v1, 2026-11-24. Matt reviews this before anything is built.
+Draft v1, 2026-11-24. Reviewed by the repo owner before anything is built.
 Each screen = one click. Owner colour follows tier 1: Human blue, Agent orange, Automation green.
 "Map" = which tier 1 step (1–12) is highlighted in the mini flow map.
 All data is invented. Demo app: a simple task board web page.

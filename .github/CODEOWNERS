@@ -1,6 +1,6 @@
 # QA-owned paths. Changes here ask the owner for review.
 #
-# Owner is Matt's GitHub handle. Confirm it is correct before pushing: a wrong
+# Owner is the repo owner's GitHub handle. Confirm it is correct before pushing: a wrong
 # handle makes GitHub flag these lines as errors ("unknown owner").
 #
 # Honest limit: in a one-person repo this marks ownership but cannot force a
