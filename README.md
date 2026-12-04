@@ -41,6 +41,18 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 - The "3 tries" rule is stated, not coded.
 - Nothing blocks a merge on red checks until a branch ruleset requires them. That is not part of 3a.
 - The criteria gate also counts skipped or commented-out tests as "named". It proves the ID is referenced, not that the test ran.
+- The agent session is denied `git push`, but that rule matches command text, not the program. It stops the ordinary form, not every spelling of it.
+
+## Agent guardrails
+`.claude/settings.json` is tracked, so anyone can read what the agent session may run.
+
+- **Denied:** `git push`, `gh repo create`, `git filter-repo`. Publishing and history rewriting stay with a person.
+- **Allowed without a prompt:** the test, lint and gate commands.
+
+Deny rules match the command text the agent writes. They catch the usual form and
+not every variant, so treat them as a seatbelt rather than a boundary. If you later
+run a demo where agents push their own branches, delete the `git push` deny rule —
+and say on stage that you did.
 
 ## Who owns what
 - QA-owned: `quality/`, `scripts/`, `.github/`. Changes need QA review.

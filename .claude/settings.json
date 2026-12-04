@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push *)",
+      "Bash(gh repo create *)",
+      "Bash(git filter-repo *)"
+    ],
+    "allow": [
+      "Bash(npm test *)",
+      "Bash(npm run lint *)",
+      "Bash(npm run spec-check *)",
+      "Bash(npm run criteria-gate *)",
+      "Bash(node scripts/spec-check.mjs *)",
+      "Bash(node scripts/criteria-gate.mjs *)"
+    ]
+  }
+}
