@@ -2,7 +2,7 @@
 name: reviewer
 description: Read-only review of code and tests against the spec and a fixed checklist. Use before opening the PR. Returns Approved or Changes needed.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: claude-opus-5-5
 effort: high
 ---
 
