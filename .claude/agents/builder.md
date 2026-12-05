@@ -2,7 +2,7 @@
 name: builder
 description: Builds code in site/ from an approved spec. Use after the spec is written and QA-approved. Refuses to build if the spec check fails.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: sonnet
+model: claude-sonnet-5-5
 effort: medium
 ---
 
