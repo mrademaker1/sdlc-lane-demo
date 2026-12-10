@@ -1,0 +1,134 @@
+/* Live pipeline view. Light and dark via prefers-color-scheme.
+   Lines and labels use mid-tone #64748b so they read on both. */
+
+/* Colours: actor fills from docs/tier1-picture.md, with dark-mode variants. */
+:root {
+  --bg: #f8fafc;
+  --text: #0f172a;
+  --line: #64748b;
+  --alert: #dc2626;
+  --warn: #b45309;
+  --human-fill: #dbeafe; --human-stroke: #1e40af; --human-text: #1e3a8a;
+  --agent-fill: #ffedd5; --agent-stroke: #c2410c; --agent-text: #7c2d12;
+  --auto-fill: #dcfce7;  --auto-stroke: #15803d;  --auto-text: #14532d;
+  --off-fill: #e2e8f0;
+  /* Status pill: neutral fill. Only the icon carries colour: --ok, --alert, --warn. */
+  --pill-fill: #ffffff;
+  --pill-text: #0f172a;
+  --ok: #15803d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f172a;
+    --text: #f1f5f9;
+    --alert: #f87171;
+    --warn: #fbbf24;
+    --human-fill: #1e3a8a; --human-stroke: #93c5fd; --human-text: #dbeafe;
+    --agent-fill: #7c2d12; --agent-stroke: #fdba74; --agent-text: #ffedd5;
+    --auto-fill: #14532d;  --auto-stroke: #86efac;  --auto-text: #dcfce7;
+    --off-fill: #1e293b;
+    /* Dark: a near-black pill reads on every actor fill, and bright icons read on it. */
+    --pill-fill: #0b1120;
+    --pill-text: #f1f5f9;
+    --ok: #4ade80;
+  }
+}
+
+body { margin: 0; padding: 1rem 1.5rem; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+
+/* Header row. Large text for screen share. */
+header { display: flex; align-items: baseline; gap: 1.5rem; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 1.8rem; }
+#mode { font-size: 1.4rem; font-weight: 700; color: var(--line); }
+#run { font-size: 1.2rem; color: var(--line); }
+#skipped { font-size: 1.2rem; font-weight: 700; color: var(--warn); }
+#skipped[hidden] { display: none; }
+
+svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 5rem); margin-top: 0.5rem; }
+
+/* Edges: mid-tone lines. Loop edges are faint until the log lights them. */
+.edge { fill: none; stroke: var(--line); stroke-width: 4; }
+.edge.off { stroke-dasharray: 8 8; opacity: 0.5; }
+.edge.loop { opacity: 0.35; stroke-dasharray: 10 8; }
+.edge.loop[data-lit="true"] { opacity: 1; stroke: var(--alert); stroke-width: 6; stroke-dasharray: none; }
+/* Edge labels get a background-coloured halo, so a nearby line never runs through the words. */
+.edge-label {
+  fill: var(--line); font-size: 22px; font-style: italic;
+  paint-order: stroke; stroke: var(--bg); stroke-width: 8px; stroke-linejoin: round;
+}
+
+/* Boxes: actor colours by data-actor. */
+.box { stroke-width: 4; }
+[data-actor="human"] .box { fill: var(--human-fill); stroke: var(--human-stroke); }
+[data-actor="agent"] .box { fill: var(--agent-fill); stroke: var(--agent-stroke); }
+[data-actor="automation"] .box { fill: var(--auto-fill); stroke: var(--auto-stroke); }
+[data-actor="human"] text { fill: var(--human-text); }
+[data-actor="agent"] text { fill: var(--agent-text); }
+[data-actor="automation"] text { fill: var(--auto-text); }
+
+/* Text in the top part of a step: what the step is. */
+.num { font-size: 22px; font-weight: 700; }
+.label { font-size: 28px; font-weight: 700; }
+.model { font-size: 17px; }
+.attempt { font-size: 20px; }
+/* Fixed description of what the step involves (from tier 1). Quieter than the name. */
+.detail { font-size: 19px; opacity: 0.85; }
+
+/* Status pill: how the step is going. A neutral pill, sized to its word by view.js fitPill.
+   The word is neutral too. Only the icon is coloured: green tick, red cross, amber for
+   "sent back" and "needs a person". The time sits on the box in the actor's text colour. */
+.pill { fill: var(--pill-fill); }
+[data-step] .state { fill: var(--pill-text); }
+[data-step] .icon { fill: var(--pill-text); }
+[data-state="passed"] .icon { fill: var(--ok); }
+[data-state="failed"] .icon { fill: var(--alert); }
+[data-state="bounced"] .icon,
+[data-state="needs-person"] .icon { fill: var(--warn); }
+[data-state="waiting"] .pill { fill: var(--off-fill); }
+[data-state="waiting"] .icon,
+[data-state="waiting"] .state { fill: var(--line); }
+.icon { font-size: 22px; font-weight: 700; }
+.state { font-size: 24px; font-weight: 700; }
+.time { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* "needs a person" is too wide to share the line with the time, and the time means little
+   while the step waits on a person. Hide it in that state. */
+[data-state="needs-person"] .time { display: none; }
+
+/* Note under the box: page text colour, with a background-coloured halo so any
+   edge passing behind it (near steps 4, 5 and 9) is masked, not crossed. */
+[data-step] .note {
+  font-size: 18px; font-style: italic; fill: var(--text);
+  paint-order: stroke; stroke: var(--bg); stroke-width: 8px; stroke-linejoin: round;
+}
+
+/* Waiting steps are dimmed. The state word still says "waiting". */
+[data-state="waiting"] { opacity: 0.55; }
+
+/* Running: pulsing border. The word "running" is always shown too. */
+[data-state="running"] .box { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse {
+  0%, 100% { stroke-width: 4; }
+  50% { stroke-width: 12; }
+}
+/* Reduced motion: no pulse, a static thick dashed border instead. */
+@media (prefers-reduced-motion: reduce) {
+  [data-state="running"] .box { animation: none; stroke-width: 8; stroke-dasharray: 14 8; }
+}
+
+/* End states. Colour plus the word. */
+[data-state="failed"] .box { stroke: var(--alert); stroke-width: 8; }
+[data-state="bounced"] .box,
+[data-state="needs-person"] .box { stroke: var(--warn); stroke-width: 8; }
+
+/* Steps 10 to 12: greyed out, dashed. */
+[data-state="inactive"] { opacity: 0.6; }
+[data-state="inactive"] .box { fill: var(--off-fill); stroke: var(--line); stroke-dasharray: 10 8; }
+[data-state="inactive"] text,
+[data-state="inactive"] .state { fill: var(--line); } /* .state too, so the pill-text rule above can't win */
+[data-state="inactive"] .state { font-size: 21px; }
+
+/* FIX node: grey until a check fails, then lit. */
+.box.fix { fill: var(--bg); stroke: var(--line); stroke-dasharray: 10 8; }
+.fix-label { fill: var(--line); font-size: 26px; font-weight: 700; }
+[data-node="fix"][data-lit="true"] .box.fix { fill: var(--agent-fill); stroke: var(--alert); stroke-width: 6; stroke-dasharray: none; }
+[data-node="fix"][data-lit="true"] .fix-label { fill: var(--agent-text); }

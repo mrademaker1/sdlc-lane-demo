@@ -29,8 +29,19 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 - `npm test`: unit tests.
 - `npm run lint`: ESLint.
 - `npm run serve`: static server on `http://127.0.0.1:4173` (this machine only).
-- `npm run test:browser`: Playwright, Chromium only. Run this in a terminal. A sandboxed agent session may be blocked from binding a local port, which the test server needs.
+- `npm run live-view`: pipeline view on `http://127.0.0.1:4174` (this machine only). See "Live view".
+- `npm run test:browser`: Playwright, Chromium only. Run this in a terminal. A sandboxed agent session may be blocked from binding a local port, which the two test servers (board and live view) need.
 - `npm run spec-check` and `npm run criteria-gate`: the QA-designed gates.
+
+## Live view
+A one-screen picture of the pipeline that lights up as steps run. Event format: `docs/live-view-format.md`.
+
+- Start it: `npm run live-view` (serves `live-view/` on `127.0.0.1:4174`, this machine only).
+- Replay (plays `live-view/logs/sample-run.jsonl` in real time): `http://127.0.0.1:4174/?mode=replay&log=logs/sample-run.jsonl`
+- Live (polls the log every second): `http://127.0.0.1:4174/?mode=live&log=logs/live.jsonl`
+- Replay needs no writer. Live needs something to append events to `live-view/logs/live.jsonl` (gitignored). There is no writer yet.
+- "Network off" means no internet. The view still needs `127.0.0.1`, because browsers block `fetch` on `file://`.
+- Not deployed: `deploy.yml` uploads `site/` only.
 
 ## Say these on stage (honest simplifications)
 - QA approval is a line in the spec. The repo owner is the only person in the repo.
