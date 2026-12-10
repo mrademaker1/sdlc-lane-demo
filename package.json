@@ -10,7 +10,8 @@
     "test:browser": "playwright test",
     "spec-check": "node scripts/spec-check.mjs",
     "criteria-gate": "node scripts/criteria-gate.mjs",
-    "serve": "node scripts/serve.mjs"
+    "serve": "node scripts/serve.mjs",
+    "live-view": "node scripts/serve.mjs live-view 4174"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

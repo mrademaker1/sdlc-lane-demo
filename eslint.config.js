@@ -15,6 +15,12 @@ export default [
     languageOptions: { sourceType: 'module', globals: globals.browser },
   },
 
+  // The live pipeline view also runs in the browser (ES modules).
+  {
+    files: ['live-view/**/*.js'],
+    languageOptions: { sourceType: 'module', globals: globals.browser },
+  },
+
   // Scripts, tests and config run in Node (ES modules, "type": "module").
   {
     files: ['scripts/**/*.{js,mjs}', 'tests/**/*.js', '*.js'],

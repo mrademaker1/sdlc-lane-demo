@@ -1,0 +1,22 @@
+{"v":1,"t":"2026-12-09T14:00:00.000Z","run":"sample-1","spec":"SPEC-014","step":1,"actor":"human","state":"started"}
+{"v":1,"t":"2026-12-09T14:00:20.000Z","run":"sample-1","spec":"SPEC-014","step":1,"actor":"human","state":"passed"}
+{"v":1,"t":"2026-12-09T14:00:20.500Z","run":"sample-1","spec":"SPEC-014","step":2,"actor":"human","state":"started"}
+{"v":1,"t":"2026-12-09T14:00:45.000Z","run":"sample-1","spec":"SPEC-014","step":2,"actor":"human","state":"passed"}
+{"v":1,"t":"2026-12-09T14:00:45.500Z","run":"sample-1","spec":"SPEC-014","step":3,"actor":"automation","state":"started"}
+{"v":1,"t":"2026-12-09T14:00:48.000Z","run":"sample-1","spec":"SPEC-014","step":3,"actor":"automation","state":"passed"}
+{"v":1,"t":"2026-12-09T14:00:50.000Z","run":"sample-1","spec":"SPEC-014","step":4,"actor":"agent","state":"started","model":"claude-sonnet-5-5"}
+{"v":1,"t":"2026-12-09T14:00:52.000Z","run":"sample-1","spec":"SPEC-014","step":5,"actor":"agent","state":"started","model":"claude-sonnet-5-5"}
+{"v":1,"t":"2026-12-09T14:01:30.000Z","run":"sample-1","spec":"SPEC-014","step":5,"actor":"agent","state":"passed","model":"claude-sonnet-5-5"}
+{"v":1,"t":"2026-12-09T14:01:35.000Z","run":"sample-1","spec":"SPEC-014","step":4,"actor":"agent","state":"passed","model":"claude-sonnet-5-5"}
+{"v":1,"t":"2026-12-09T14:01:36.000Z","run":"sample-1","spec":"SPEC-014","step":6,"actor":"automation","state":"started"}
+{"v":1,"t":"2026-12-09T14:01:50.000Z","run":"sample-1","spec":"SPEC-014","step":6,"actor":"automation","state":"failed","note":"1 unit test failed"}
+{"v":1,"t":"2026-12-09T14:01:52.000Z","run":"sample-1","spec":"SPEC-014","step":4,"actor":"agent","state":"started","model":"claude-sonnet-5-5","note":"builder, fixing a test"}
+{"v":1,"t":"2026-12-09T14:02:15.000Z","run":"sample-1","spec":"SPEC-014","step":4,"actor":"agent","state":"passed","model":"claude-sonnet-5-5"}
+{"v":1,"t":"2026-12-09T14:02:16.000Z","run":"sample-1","spec":"SPEC-014","step":6,"actor":"automation","state":"started"}
+{"v":1,"t":"2026-12-09T14:02:30.000Z","run":"sample-1","spec":"SPEC-014","step":6,"actor":"automation","state":"passed"}
+{"v":1,"t":"2026-12-09T14:02:31.000Z","run":"sample-1","spec":"SPEC-014","step":7,"actor":"agent","state":"started","model":"claude-opus-5-5"}
+{"v":1,"t":"2026-12-09T14:02:55.000Z","run":"sample-1","spec":"SPEC-014","step":7,"actor":"agent","state":"passed","model":"claude-opus-5-5"}
+{"v":1,"t":"2026-12-09T14:02:56.000Z","run":"sample-1","spec":"SPEC-014","step":8,"actor":"automation","state":"started"}
+{"v":1,"t":"2026-12-09T14:03:05.000Z","run":"sample-1","spec":"SPEC-014","step":8,"actor":"automation","state":"passed"}
+{"v":1,"t":"2026-12-09T14:03:06.000Z","run":"sample-1","spec":"SPEC-014","step":9,"actor":"automation","state":"started"}
+{"v":1,"t":"2026-12-09T14:03:15.000Z","run":"sample-1","spec":"SPEC-014","step":9,"actor":"automation","state":"passed"}

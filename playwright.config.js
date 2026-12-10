@@ -1,4 +1,5 @@
-// Playwright config: Chromium only, serves ./site on 127.0.0.1 via scripts/serve.mjs.
+// Playwright config: Chromium only. Starts two servers via scripts/serve.mjs, both on 127.0.0.1:
+// ./site on 4173 (the board) and ./live-view on 4174 (the live pipeline view).
 import { defineConfig, devices } from '@playwright/test';
 
 // Loopback only. Never 0.0.0.0.
@@ -15,12 +16,21 @@ export default defineConfig({
   reporter: process.env.CI ? 'list' : [['list'], ['html', { open: 'never' }]],
   use: { baseURL: BASE_URL, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // Start the static server before the tests. Reuse a running one locally only.
-  webServer: {
-    command: 'node scripts/serve.mjs',
-    url: BASE_URL,
-    env: { PORT: String(PORT) },
-    reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
-  },
+  // Start the static servers before the tests. Reuse a running one locally only.
+  // 4173 serves site/. 4174 serves live-view/ (the pipeline view).
+  webServer: [
+    {
+      command: 'node scripts/serve.mjs',
+      url: BASE_URL,
+      env: { PORT: String(PORT) },
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
+      command: 'node scripts/serve.mjs live-view 4174',
+      url: 'http://127.0.0.1:4174',
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+  ],
 });
