@@ -9,6 +9,7 @@ test-results
 CLAUDE.local.md
 # Live view: real run logs are written here during a demo. Only sample-run.jsonl is tracked.
 live-view/logs/live*.jsonl
+live-view/logs/live-state.json
 # personal config
 .claude/settings.local.json
 # Working notes: session log and learning answers. Kept on this machine only,

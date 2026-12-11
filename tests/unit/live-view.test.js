@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STEPS, validate, parseLog, reduce, replaySchedule, formatDuration, shortNote } from '../../live-view/events.js';
+import { PERSONAL_PATTERNS } from '../../scripts/live-log.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LOG_DIR = join(REPO, 'live-view', 'logs');
@@ -375,17 +376,19 @@ test('formatDuration formats m:ss', () => {
 
 // ---------- log hygiene ----------
 
-// Every tracked log is valid and free of personal data. Guards recorded runs in step 2.
+// Every tracked sample log is valid and free of personal data. Guards recorded runs in step 2.
+// Only sample-*.jsonl is listed: live.jsonl and live-prev-*.jsonl are written by the live writers
+// and are gitignored.
 // A missing folder gives an empty list, so the "at least one" test fails instead of the whole file.
 let logFiles = [];
 try {
-  logFiles = readdirSync(LOG_DIR).filter((f) => f.endsWith('.jsonl'));
+  logFiles = readdirSync(LOG_DIR).filter((f) => /^sample-.*\.jsonl$/.test(f));
 } catch {
   logFiles = [];
 }
 
-test('at least one log file exists', () => {
-  assert.ok(logFiles.length >= 1, 'no *.jsonl in live-view/logs');
+test('at least one sample log file exists', () => {
+  assert.ok(logFiles.length >= 1, 'no sample-*.jsonl in live-view/logs');
 });
 
 for (const file of logFiles) {
@@ -399,9 +402,8 @@ for (const file of logFiles) {
       const r = validate(obj);
       assert.equal(r.ok, true, `line ${i + 1} invalid: ${r.reason}`);
     });
-    assert.doesNotMatch(text, /\/Users\//);
-    assert.doesNotMatch(text, /\/home\//);
-    assert.doesNotMatch(text, /[A-Za-z]:\\/);
-    assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.[\w.-]+/);
+    for (const pattern of PERSONAL_PATTERNS) {
+      assert.doesNotMatch(text, pattern);
+    }
   });
 }

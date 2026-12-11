@@ -114,7 +114,7 @@ test('default is the L layout with pipeline and detail, QA parts hidden', async 
   await expect(page.locator('#spec')).toBeVisible();
   await expect(page.locator('#where')).toBeHidden();
   await expect(page.locator('#board-frame')).toBeHidden();
-  await expect(page.locator('#mode')).toContainText('Replay');
+  await expect(page.locator('#mode')).toHaveText('Replay: recorded sample, nothing is running');
 });
 
 // Proves: the header button switches layouts both ways and relabels itself.

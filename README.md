@@ -15,12 +15,14 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 6. Run the pipeline once with a trivial spec (dry run). Time each step.
 
 ## Scenario A: add a due date (live)
+Before step 1, for the live view: a 3rd terminal runs `npm run live -- specs/SPEC-014-due-date.md`, next to `npm run serve` and `npm run live-view`. See "Live writers".
+
 1. **Write the spec.** Copy `demo/SPEC-014-due-date-v2.md` to `specs/SPEC-014-due-date.md`. It is pre-written, in the v2 form (checkbox risk answers, Recovery). Show it.
 2. **QA review.** Change `QA review: pending` to `QA review: approved`. You are playing QA.
-3. **Spec check.** `node scripts/spec-check.mjs` (runs the spec check on every spec in `specs/`; fails with the reason if a part is missing).
+3. **Spec check.** Runs by itself when step 2 passes (the 3rd terminal runs `node scripts/spec-check.mjs` on the spec). To run it by hand: `node scripts/spec-check.mjs` (every spec in `specs/`; fails with the reason if a part is missing).
 4. **Builder agent.** In Claude Code: ask the `builder` agent to build SPEC-014 on branch `spec-014-due-date`.
 5. **Test agent, at the same time as step 4.** Ask the `test-writer` agent to write tests for SPEC-014, in the same request as the builder, so both run in parallel. It works from the spec only, so it doesn't wait for the code.
-6. **Code checks.** Run `npm test` (unit), `npm run lint` and `npm run test:browser` locally. Each needs the npm install from setup; the browser tests need local port binding. If one fails, re-run the builder with the failing output. Stated rule: after 3 tries a person is called.
+6. **Code checks.** Run `npm run checks:local` (lint, unit tests, audit, criteria gate; it runs all four and lights step 6). Run `npm run test:browser` separately in your own terminal, as before. Each needs the npm install from setup; the browser tests need local port binding. If one fails, re-run the builder with the failing output. Stated rule: after 3 tries a person is called.
 7. **Reviewer agent.** Ask the `reviewer` agent to review before opening the PR. Needs `Approved`.
 8. **Commit and push the branch.** Commit `specs/SPEC-014-due-date.md`, the code and the tests together. If `specs/` is missing from the commit, the checks pass having checked nothing. Then open the PR. The checks workflow runs: spec check, lint, unit tests, security scan, browser tests, criteria gate. Target: under ~4 minutes.
 9. **Merge.** The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows.
@@ -40,7 +42,7 @@ A one-screen picture of the pipeline that lights up as steps run. Event format: 
 - Start it: `npm run live-view` (serves `live-view/` on `127.0.0.1:4174`, this machine only).
 - Replay (plays `live-view/logs/sample-run.jsonl` in real time): `http://127.0.0.1:4174/?mode=replay&log=logs/sample-run.jsonl`
 - Live (polls the log every second): `http://127.0.0.1:4174/?mode=live&log=logs/live.jsonl`
-- Replay needs no writer. Live needs something to append events to `live-view/logs/live.jsonl` (gitignored). There is no writer yet.
+- Replay needs no writer. Live needs something to append events to `live-view/logs/live.jsonl` (gitignored). See "Live writers".
 - "Network off" means no internet. The view still needs `127.0.0.1`, because browsers block `fetch` on `file://`.
 - Not deployed: `deploy.yml` uploads `site/` only.
 
@@ -51,7 +53,8 @@ The pipeline beside the human work: a read-only spec pane, a detail pane for eac
   1. `npm run serve`: the board on `127.0.0.1:4173` (the QA layout frames it).
   2. `npm run live-view`: the pages on `127.0.0.1:4174`.
 - Replay: `http://127.0.0.1:4174/v2/?mode=replay&log=logs/sample-run-v2.jsonl&spec=demo/SPEC-014-due-date-v2.md`
-- Live: `http://127.0.0.1:4174/v2/?mode=live&log=logs/live.jsonl&spec=specs/<file>` (for example `specs/SPEC-014-due-date.md`, which exists only after step 1 copies the spec there; until then the pane says "Spec not written yet"). Live still needs a writer for the log.
+- Live: `http://127.0.0.1:4174/v2/?mode=live&log=logs/live.jsonl&spec=specs/<file>` (for example `specs/SPEC-014-due-date.md`, which exists only after step 1 copies the spec there; until then the pane says "Spec not written yet"). The writers below fill the log.
+- The header label says `Replay: recorded sample, nothing is running` in replay and `Live` in live mode.
 - `log=` and `spec=` are paths from the site root (`live-view/`), on the same origin only. `spec=` has no default. Without it the pane says no spec is chosen.
 - Layouts: the pipeline (L) is the default. `layout=qa` opens the QA layout (spec left, board right). Press `v` or click the header button to switch.
 - Detail pane (L layout): follows the latest step. Click a step to pin it. Click it again, or press `Esc`, to follow the run again.
@@ -59,6 +62,38 @@ The pipeline beside the human work: a read-only spec pane, a detail pane for eac
 - Edit the spec in VS Code. The page re-reads it every second, so a save shows within about a second. The page never writes to it.
 - In replay, the spec pane shows the spec file as it is now, not as it was at each step of the recorded run. Live mode matches, because the file is edited at step 2.
 - Optional `facts` and `links` on events show in the detail pane. See `docs/live-view-format.md`.
+
+### Live writers
+Real events for the v2 live view. One manual start, one spec at a time: `npm run live -- specs/SPEC-NNN-name.md` (3rd terminal, this machine only). Ctrl-C stops it.
+
+- It moves any old `live.jsonl` aside as `live-prev-<ms>.jsonl`, starts a run (state file `live-view/logs/live-state.json`, gitignored, expires after 3 hours) and prints the live URL.
+- The hooks and the checks wrapper write only while that state file exists.
+- GitHub is read through your `gh` login (`gh repo view`, `gh api`), every 5 seconds. No token is stored. If `gh` fails, one line is printed. After a 403 or 429 it waits 60 seconds.
+- Writers copy only format fields. Notes, facts and links with personal-looking text (home paths, email addresses) are dropped.
+
+| Step | Source | Lights when |
+|---|---|---|
+| 1 Spec | spec watcher | the spec file appears: passed |
+| 2 QA | spec watcher | started when step 1 passes; passed on `QA review: approved` |
+| 3 Spec check | watcher runs `scripts/spec-check.mjs` | passed on exit 0, otherwise sent back with the failed check names. Re-runs on an edit after a bounce |
+| 4 Builder, 5 Test agent, 7 Reviewer | Claude Code hooks (`scripts/live-hook.mjs`) | started and finished. The reviewer's first line decides: `Approved` passes, `Changes needed` sends back, else needs a person |
+| 6 Code checks | `npm run checks:local` | passed if lint, unit, audit and criteria gate all pass, otherwise failed |
+| 8 Staging | `gh api` poller, `checks.yml` runs on pull requests since the start | started with the run, passed on success, otherwise failed |
+| 9 Production | `gh api` poller, `deploy.yml` runs since the start | same |
+
+- The model badge shows only when the hook payload carries it (background agent launches). Foreground launches have none.
+- Hook block: paste this into the tracked `.claude/settings.json` (a person places it; no script edits that folder). Check it in `/hooks`.
+
+```json
+"hooks": {
+  "SubagentStart": [{ "matcher": "builder|test-writer|reviewer", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/live-hook.mjs\"", "timeout": 10 }] }],
+  "SubagentStop":  [{ "matcher": "builder|test-writer|reviewer", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/live-hook.mjs\"", "timeout": 10 }] }],
+  "PostToolUse":   [{ "matcher": "Agent|Task", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/live-hook.mjs\"", "timeout": 10 }] }]
+}
+```
+
+- The hook prints nothing and always exits 0, so it never blocks an agent.
+- Live URL: `http://127.0.0.1:4174/v2/?mode=live&log=logs/live.jsonl&spec=specs/<file>`
 
 ## Say these on stage (honest simplifications)
 - QA approval is a line in the spec. The repo owner is the only person in the repo.
