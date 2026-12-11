@@ -15,7 +15,7 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 6. Run the pipeline once with a trivial spec (dry run). Time each step.
 
 ## Scenario A: add a due date (live)
-1. **Write the spec.** Copy `demo/SPEC-014-due-date.md` to `specs/SPEC-014-due-date.md`. It is pre-written. Show it.
+1. **Write the spec.** Copy `demo/SPEC-014-due-date-v2.md` to `specs/SPEC-014-due-date.md`. It is pre-written, in the v2 form (checkbox risk answers, Recovery). Show it.
 2. **QA review.** Change `QA review: pending` to `QA review: approved`. You are playing QA.
 3. **Spec check.** `node scripts/spec-check.mjs` (runs the spec check on every spec in `specs/`; fails with the reason if a part is missing).
 4. **Builder agent.** In Claude Code: ask the `builder` agent to build SPEC-014 on branch `spec-014-due-date`.
@@ -31,6 +31,7 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 - `npm run serve`: static server on `http://127.0.0.1:4173` (this machine only).
 - `npm run live-view`: pipeline view on `http://127.0.0.1:4174` (this machine only). See "Live view".
 - `npm run test:browser`: Playwright, Chromium only. Run this in a terminal. A sandboxed agent session may be blocked from binding a local port, which the two test servers (board and live view) need.
+  - Stop any running `npm run serve` or `npm run live-view` first. Locally, Playwright reuses a server already on 4173 or 4174, so an old one can hide a server change.
 - `npm run spec-check` and `npm run criteria-gate`: the QA-designed gates.
 
 ## Live view

@@ -494,6 +494,29 @@ test('existing step hooks render: 4 and 5 together, loop lit after a step 6 fail
   await expect(page.locator('[data-step="6"]')).toHaveAttribute('data-state', 'failed');
 });
 
+// ---------- fit ----------
+
+// Proves: the real demo spec (v2 SPEC-014) fits the spec pane in the L layout, with no scrolling
+// either way. Uses the real file through the /demo/ mount, not a stub, so a longer spec or a
+// layout change that makes it overflow fails here instead of on stage.
+// Brittle by design: fonts differ by OS, so CI (Linux) may wrap text differently from macOS.
+test('the demo spec fits the spec pane in the L layout without scrolling', async ({ page }) => {
+  await stubLog(page, REPLAY);
+  await openPaused(page, `${VIEW}/v2/?mode=replay&${LOG}&spec=demo/SPEC-014-due-date-v2.md`);
+  await expect(page.locator('#spec')).toHaveAttribute('data-state', 'loaded');
+  await expect(page.locator('#spec .risk-item')).toHaveCount(4);
+
+  // Read the pane's content size against its visible size.
+  const size = await page.locator('#spec').evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+  }));
+  expect(size.scrollHeight).toBeLessThanOrEqual(size.clientHeight);
+  expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth);
+});
+
 // Proves: the main parts still render and are visible in dark mode.
 test.describe('dark mode', () => {
   test.use({ colorScheme: 'dark' });
