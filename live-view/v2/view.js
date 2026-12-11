@@ -5,6 +5,7 @@
 
 import { STEPS, STEP_HELP, parseLog, reduce, replaySchedule, formatDuration, shortNote, stepHistory, focusStep } from '../events.js';
 import { parseSpecText, riskSummary, inlineParts } from './spec.js';
+import { frameUrl, captionText, shouldReloadFrame } from './frame.js';
 
 const REPLAY_TICK_MS = 250;
 const LIVE_POLL_MS = 1000;
@@ -155,6 +156,14 @@ function clockTime(ms) {
   return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 }
 
+// Load the production board into the QA frame and say when it loaded.
+function loadFrame() {
+  const now = Date.now();
+  const frame = document.getElementById('board-frame');
+  if (frame) frame.setAttribute('src', frameUrl(now));
+  setText(document.getElementById('board-caption'), captionText(clockTime(now)));
+}
+
 // Rebuild the detail pane for one step. Skipped when nothing in it changed.
 function renderDetail(events) {
   const step = pinned !== null ? pinned : focusStep(events);
@@ -262,13 +271,19 @@ async function startReplay() {
 // Live: fetch now and every second. A missing or broken log just shows all steps waiting.
 function startLive() {
   let seq = 0;
+  let prev9; // step 9 state seen on the last poll; undefined until the first one
   const poll = async () => {
     seq += 1;
     const mine = seq;
     const text = await fetchText(logPath);
     if (mine !== seq) return; // a newer poll already answered
     const { events, skipped } = parseLog(text || '');
-    paint(events, skipped, Date.now());
+    const now = Date.now();
+    // Production just updated: reload the frame once to show the shipped change.
+    const state9 = reduce(events, now).steps[9].state;
+    if (shouldReloadFrame(prev9, state9)) loadFrame();
+    prev9 = state9;
+    paint(events, skipped, now);
   };
   poll();
   setInterval(poll, LIVE_POLL_MS);
@@ -431,6 +446,7 @@ window.addEventListener('resize', fitStage);
 fitStage();
 setText(document.getElementById('mode'), mode === 'live' ? 'Live' : 'Replay: recorded sample, nothing is running');
 setLayout(params.get('layout') === 'qa' ? 'qa' : 'l');
+loadFrame();
 startSpec();
 if (mode === 'live') startLive();
 else startReplay();

@@ -220,9 +220,9 @@
     <!-- Detail pane (L layout only, right of the spec): history, facts and links of one step. -->
     <aside id="detail" data-detail-step="" data-pinned="false" aria-label="Step detail"></aside>
 
-    <!-- Board under test (QA layout only). Fixed address, no URL parameter. -->
-    <div id="board-caption">Board (site under test) · local copy · 127.0.0.1:4173</div>
-    <iframe id="board-frame" src="http://127.0.0.1:4173/" title="Board (site under test)" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+    <!-- Board under test (QA layout only). The frame loads the production Pages board; the address is fixed in frame.js, no URL parameter. view.js sets src. -->
+    <div id="board-caption">Board (production)</div>
+    <iframe id="board-frame" title="Board (site under test)" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
   </div>
 
   <script type="module" src="view.js"></script>
