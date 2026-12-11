@@ -15,17 +15,17 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 6. Run the pipeline once with a trivial spec (dry run). Time each step.
 
 ## Scenario A: add a due date (live)
-Before step 1, for the live view: a 3rd terminal runs `npm run live -- specs/SPEC-014-due-date.md`, next to `npm run serve` and `npm run live-view`. See "Live writers".
+Before step 1, for the live view: a separate terminal runs `npm run live -- specs/SPEC-014-due-date.md`, next to `npm run live-view`. `npm run serve` is no longer needed for the QA view (the QA layout shows the production board). See "Live writers".
 
 1. **Write the spec.** Copy `demo/SPEC-014-due-date-v2.md` to `specs/SPEC-014-due-date.md`. It is pre-written, in the v2 form (checkbox risk answers, Recovery). Show it.
 2. **QA review.** Change `QA review: pending` to `QA review: approved`. You are playing QA.
-3. **Spec check.** Runs by itself when step 2 passes (the 3rd terminal runs `node scripts/spec-check.mjs` on the spec). To run it by hand: `node scripts/spec-check.mjs` (every spec in `specs/`; fails with the reason if a part is missing).
+3. **Spec check.** Runs by itself when step 2 passes (the live writer's terminal runs `node scripts/spec-check.mjs` on the spec). To run it by hand: `node scripts/spec-check.mjs` (every spec in `specs/`; fails with the reason if a part is missing).
 4. **Builder agent.** In Claude Code: ask the `builder` agent to build SPEC-014 on branch `spec-014-due-date`.
 5. **Test agent, at the same time as step 4.** Ask the `test-writer` agent to write tests for SPEC-014, in the same request as the builder, so both run in parallel. It works from the spec only, so it doesn't wait for the code.
 6. **Code checks.** Run `npm run checks:local` (lint, unit tests, audit, criteria gate; it runs all four and lights step 6). Run `npm run test:browser` separately in your own terminal, as before. Each needs the npm install from setup; the browser tests need local port binding. If one fails, re-run the builder with the failing output. Stated rule: after 3 tries a person is called.
 7. **Reviewer agent.** Ask the `reviewer` agent to review before opening the PR. Needs `Approved`.
 8. **Commit and push the branch.** Commit `specs/SPEC-014-due-date.md`, the code and the tests together. If `specs/` is missing from the commit, the checks pass having checked nothing. Then open the PR. The checks workflow runs: spec check, lint, unit tests, security scan, browser tests, criteria gate. Target: under ~4 minutes.
-9. **Merge.** The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows, and the version label in the upper right reads "v1.1" (it read "v1.0" before).
+9. **Merge.** Merge only when `gh pr checks` ends with every check green. For environment-dependent tests (fonts, OS, timing), CI is the check, not your local run. The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows, and the version label in the upper right reads "v1.1" (it read "v1.0" before).
 
 ## Reset after a demo
 The tag `demo-baseline` marks the pre-demo state: SPEC-014 unbuilt, no due date on the board, and the version label reads "v1.0" (the demo feature bumps it to "v1.1", so "v1.0" is the visible sign of a reset). After a run, go back to it with one revert PR. No history rewrite, no force-push. About 2-3 minutes (checks ~45 s, deploy ~20 s).
@@ -36,7 +36,7 @@ The tag `demo-baseline` marks the pre-demo state: SPEC-014 unbuilt, no due date 
 4. Undo the merge: `git revert -m 1 --no-edit <merge-sha>` (`-m 1` keeps the `main` side, so the whole PR is undone as one commit; `--no-edit` keeps git's default message instead of opening an editor).
 5. Push and open the PR: `git push -u origin reset-demo`, then `gh pr create --base main --fill`.
 6. Watch the checks: `gh pr checks <n> --watch --fail-fast` (stops at the first failure).
-7. Merge: `gh pr merge <n> --merge --delete-branch`. The merge deploys the baseline.
+7. Merge only when step 6 ended with every check green: `gh pr merge <n> --merge --delete-branch`. The merge deploys the baseline.
 8. Return to `main`: `git switch main`, then `git pull --ff-only`.
 9. Start a fresh live run (see "Live writers"). The writer moves the old `live.jsonl` aside by itself.
 
@@ -47,7 +47,7 @@ The tag `demo-baseline` marks the pre-demo state: SPEC-014 unbuilt, no due date 
 ## Run locally
 - `npm test`: unit tests.
 - `npm run lint`: ESLint.
-- `npm run serve`: static server on `http://127.0.0.1:4173` (this machine only).
+- `npm run serve`: static server on `http://127.0.0.1:4173` (this machine only). It serves the local board: use it to look at the builder's local work. The browser tests use it too. The QA layout no longer frames it.
 - `npm run live-view`: pipeline view on `http://127.0.0.1:4174` (this machine only). See "Live view".
 - `npm run test:browser`: Playwright, Chromium only. Run this in a terminal. A sandboxed agent session may be blocked from binding a local port, which the two test servers (board and live view) need.
   - Stop any running `npm run serve` or `npm run live-view` first. Locally, Playwright reuses a server already on 4173 or 4174, so an old one can hide a server change.
@@ -64,11 +64,15 @@ A one-screen picture of the pipeline that lights up as steps run. Event format: 
 - Not deployed: `deploy.yml` uploads `site/` only.
 
 ### Live view v2
-The pipeline beside the human work: a read-only spec pane, a detail pane for each step, and a QA layout with the spec next to the board. The step 1 page above is unchanged.
+The pipeline beside the human work: a read-only spec pane, a detail pane for each step, and a QA layout with the spec next to the **production** board (the Pages site). The step 1 page above is unchanged.
 
-- Use two terminals, both on this machine only:
-  1. `npm run serve`: the board on `127.0.0.1:4173` (the QA layout frames it).
-  2. `npm run live-view`: the pages on `127.0.0.1:4174`.
+- Run `npm run live-view`: the pages on `127.0.0.1:4174` (this machine only). `npm run serve` is optional: it serves the local board on `127.0.0.1:4173`, which the QA layout does not frame.
+- QA layout board: the frame loads the production Pages board, so QA sees the app as it is live ("before"). The caption names the source and when it last loaded.
+  - Live mode: when step 9 passes, the frame reloads once with a cache-buster and shows the shipped change ("after").
+  - Replay never reloads the frame.
+  - Between step 4 and step 9, QA sees production, not the builder's local work.
+  - If the venue network fails, the frame shows the browser's own error page, and the caption time is when the load was asked for, not when it finished. The rest of the page still works.
+  - **Browser cache:** the cache-buster only refreshes the board's page. Its scripts and data (`app.js`, `cards.js`, `data/cards.json`) come from GitHub Pages with `cache-control: max-age=600`, so the browser may reuse copies up to 10 minutes old. After step 9 the label can read the new version while the card change is missing. For a rehearsal or demo, open DevTools on the QA tab and tick Network, "Disable cache" (it applies while DevTools is open), or open the QA view more than 10 minutes before the merge. Not yet measured: check it in rehearsal 2.
 - Replay: `http://127.0.0.1:4174/v2/?mode=replay&log=logs/sample-run-v2.jsonl&spec=demo/SPEC-014-due-date-v2.md`
 - Live: `http://127.0.0.1:4174/v2/?mode=live&log=logs/live.jsonl&spec=specs/<file>` (for example `specs/SPEC-014-due-date.md`, which exists only after step 1 copies the spec there; until then the pane says "Spec not written yet"). The writers below fill the log.
 - The header label says `Replay: recorded sample, nothing is running` in replay and `Live` in live mode.
@@ -81,7 +85,7 @@ The pipeline beside the human work: a read-only spec pane, a detail pane for eac
 - Optional `facts` and `links` on events show in the detail pane. See `docs/live-view-format.md`.
 
 ### Live writers
-Real events for the v2 live view. One manual start, one spec at a time: `npm run live -- specs/SPEC-NNN-name.md` (3rd terminal, this machine only). Ctrl-C stops it.
+Real events for the v2 live view. One manual start, one spec at a time: `npm run live -- specs/SPEC-NNN-name.md` (its own terminal, this machine only). Ctrl-C stops it.
 
 - It moves any old `live.jsonl` aside as `live-prev-<ms>.jsonl`, starts a run (state file `live-view/logs/live-state.json`, gitignored, expires after 3 hours) and prints the live URL.
 - The hooks and the checks wrapper write only while that state file exists.

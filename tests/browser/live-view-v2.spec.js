@@ -3,8 +3,18 @@
 // contract, not from the code.
 // The log and the spec are stubbed with page.route, so no file on disk is needed.
 // Time is driven with page.clock, so no test waits on a real replay or a real 1 s poll.
-// The board iframe loads the real board server on 4173 (Playwright starts both servers).
+// The board iframe loads the production Pages board; the Pages host is stubbed in beforeEach,
+// so no test here reaches the real network.
 import { test, expect } from '@playwright/test';
+
+// Stub the Pages host with a tiny page for every test in this file.
+test.beforeEach(async ({ page }) => {
+  await page.route('https://mrademaker1.github.io/**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/html',
+    body: '<!doctype html><title>stub</title><p>production stub</p>',
+  }));
+});
 
 const VIEW = 'http://127.0.0.1:4174';
 const LOG = 'log=logs/stub.jsonl';
@@ -147,7 +157,7 @@ test('layout=qa opens in QA with the board frame, hiding pipeline and detail', a
   await expect(page.locator('#stage')).toHaveAttribute('data-layout', 'qa');
   await expect(page.locator('#layout-toggle')).toHaveText('Pipeline view');
   await expect(page.locator('#board-frame')).toBeVisible();
-  await expect(page.locator('#board-frame')).toHaveAttribute('src', 'http://127.0.0.1:4173/');
+  await expect(page.locator('#board-frame')).toHaveAttribute('src', /^https:\/\/mrademaker1\.github\.io\/sdlc-lane-demo\/\?cb=\d+$/);
   await expect(page.locator('#where')).toBeVisible();
   await expect(page.locator('#spec')).toBeVisible();
   await expect(page.locator('[data-step="4"]')).toBeHidden();
