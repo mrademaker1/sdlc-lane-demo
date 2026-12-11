@@ -1,8 +1,13 @@
-# Deploy: on merge (push) to main, publish ./site to GitHub Pages. No build step.
+# Deploy: on merge (push) to main, publish ./site to GitHub Pages. Nothing is compiled;
+# the build job only packages ./site as it is.
 # Pages source must be set to "GitHub Actions" in the repo settings (the repo owner does this).
 #
+# Two jobs: build uploads the artifact, deploy publishes it once build has finished.
+# With upload and deploy in one job, deploy-pages sometimes could not find the artifact
+# it had just uploaded. deploy-pages recommends a dedicated deploy job.
+#
 # Pinned actions (full commit SHA; looked up with `git ls-remote` on 2026-11-25,
-# cross-checked against each official repo's latest release):
+# re-checked on 2026-12-11, cross-checked against each official repo's latest release):
 #   actions/checkout               v7.0.1  3d3c42e5aac5ba805825da76410c181273ba90b1
 #   actions/upload-pages-artifact  v5.0.0  fc324d3547104276b827a68afc52ff2a11cc49c9
 #   actions/deploy-pages           v5.0.1  368f82528645a54fb793d4d04e342629a3f51346
@@ -15,11 +20,8 @@ on:
   # Manual re-run from the Actions tab.
   workflow_dispatch:
 
-# Only what Pages deploy needs. Nothing else.
-permissions:
-  pages: write
-  id-token: write
-  contents: read
+# No permissions by default. Each job asks only for what it needs.
+permissions: {}
 
 # One deploy at a time. Let a running deploy finish rather than cancel it.
 concurrency:
@@ -27,12 +29,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # Package ./site as the Pages artifact. Read-only.
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
     steps:
       # Get the merged code.
       - name: Checkout
@@ -46,6 +48,19 @@ jobs:
         with:
           path: site
 
+  # Publish the artifact. Starts only after build has finished.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only what a Pages deploy needs: create the deployment, and prove where it came from.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       # Publish the artifact.
       - name: Deploy to Pages
         id: deployment
