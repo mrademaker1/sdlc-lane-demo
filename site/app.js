@@ -1,13 +1,12 @@
 // Browser glue: loads cards, renders the board, runs the edit window.
 // All card rules live in cards.js so they can be unit-tested without a browser.
-import { COLUMNS, groupByColumn, getCard, updateCard, formatDueDate } from './cards.js';
+import { COLUMNS, groupByColumn, getCard, updateCard } from './cards.js';
 
 const board = document.getElementById('board');
 const dialog = document.getElementById('edit-window');
 const form = document.getElementById('edit-form');
 const titleInput = document.getElementById('edit-title');
 const descriptionInput = document.getElementById('edit-description');
-const dueDateInput = document.getElementById('edit-due-date');
 const errorBox = document.getElementById('edit-error');
 
 let cards = [];
@@ -28,9 +27,7 @@ function render() {
       const button = document.createElement('button');
       button.className = 'card';
       button.dataset.cardId = card.id;
-      button.textContent = card.dueDate
-        ? `${card.title} Due ${formatDueDate(card.dueDate)}`
-        : card.title;
+      button.textContent = card.title;
       button.addEventListener('click', () => openEditWindow(card.id));
       section.append(button);
     }
@@ -45,7 +42,6 @@ function openEditWindow(id) {
   editingId = id;
   titleInput.value = card.title;
   descriptionInput.value = card.description ?? '';
-  dueDateInput.value = card.dueDate ?? '';
   errorBox.textContent = '';
   dialog.showModal();
 }
@@ -57,7 +53,6 @@ form.addEventListener('submit', (event) => {
     cards = updateCard(cards, editingId, {
       title: titleInput.value,
       description: descriptionInput.value,
-      dueDate: dueDateInput.value,
     });
     render();
     dialog.close();
