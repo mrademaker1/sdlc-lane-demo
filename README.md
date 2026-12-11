@@ -25,7 +25,7 @@ Before step 1, for the live view: a 3rd terminal runs `npm run live -- specs/SPE
 6. **Code checks.** Run `npm run checks:local` (lint, unit tests, audit, criteria gate; it runs all four and lights step 6). Run `npm run test:browser` separately in your own terminal, as before. Each needs the npm install from setup; the browser tests need local port binding. If one fails, re-run the builder with the failing output. Stated rule: after 3 tries a person is called.
 7. **Reviewer agent.** Ask the `reviewer` agent to review before opening the PR. Needs `Approved`.
 8. **Commit and push the branch.** Commit `specs/SPEC-014-due-date.md`, the code and the tests together. If `specs/` is missing from the commit, the checks pass having checked nothing. Then open the PR. The checks workflow runs: spec check, lint, unit tests, security scan, browser tests, criteria gate. Target: under ~4 minutes.
-9. **Merge.** The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows, and the version label in the upper right reads "v1.1" (it read "v1.0" before).
+9. **Merge.** Merge only when `gh pr checks` ends with every check green. For environment-dependent tests (fonts, OS, timing), CI is the check, not your local run. The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows, and the version label in the upper right reads "v1.1" (it read "v1.0" before).
 
 ## Reset after a demo
 The tag `demo-baseline` marks the pre-demo state: SPEC-014 unbuilt, no due date on the board, and the version label reads "v1.0" (the demo feature bumps it to "v1.1", so "v1.0" is the visible sign of a reset). After a run, go back to it with one revert PR. No history rewrite, no force-push. About 2-3 minutes (checks ~45 s, deploy ~20 s).
@@ -36,7 +36,7 @@ The tag `demo-baseline` marks the pre-demo state: SPEC-014 unbuilt, no due date 
 4. Undo the merge: `git revert -m 1 --no-edit <merge-sha>` (`-m 1` keeps the `main` side, so the whole PR is undone as one commit; `--no-edit` keeps git's default message instead of opening an editor).
 5. Push and open the PR: `git push -u origin reset-demo`, then `gh pr create --base main --fill`.
 6. Watch the checks: `gh pr checks <n> --watch --fail-fast` (stops at the first failure).
-7. Merge: `gh pr merge <n> --merge --delete-branch`. The merge deploys the baseline.
+7. Merge only when step 6 ended with every check green: `gh pr merge <n> --merge --delete-branch`. The merge deploys the baseline.
 8. Return to `main`: `git switch main`, then `git pull --ff-only`.
 9. Start a fresh live run (see "Live writers"). The writer moves the old `live.jsonl` aside by itself.
 
