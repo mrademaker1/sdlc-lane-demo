@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The page styles both light and dark itself, so the browser must not force-darken it. -->
+  <meta name="color-scheme" content="light dark">
+  <title>Live pipeline view v2 (demo)</title>
+  <link rel="stylesheet" href="view.css">
+</head>
+<body>
+  <!-- Fixed 1920x1080 stage. view.js scales it to fit the window and sets data-layout (l or qa). -->
+  <div id="stage" data-layout="l">
+
+    <!-- Header: mode, which run is shown, skipped-line count, QA status line, layout button. -->
+    <header>
+      <h1>Low-risk lane: pipeline</h1>
+      <span id="mode">Replay</span>
+      <span id="run"></span>
+      <span id="skipped" hidden></span>
+      <span id="where"></span>
+      <button id="layout-toggle" type="button">QA view</button>
+    </header>
+
+    <!-- Pipeline, L layout only. Viewbox = stage coordinates.
+         Column: steps 1 to 4 down the left. Row: steps 5 to 12 along the bottom.
+         The retry lane runs under the work area into the side of step 4. 3 to 1 runs in the gutter. -->
+    <svg id="pipeline" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="Pipeline steps and their state">
+      <defs>
+        <!-- Arrowhead takes the colour of the line that uses it. Fixed size, whatever the line width. -->
+        <marker id="arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M0 0 L12 6 L0 12 z" fill="context-stroke"/>
+        </marker>
+      </defs>
+
+      <!-- Edges first, so the boxes sit on top. Column arrows (in the gaps, right of the notes): -->
+      <g class="edges">
+        <path class="edge" d="M234 230 L234 253" marker-end="url(#arrow)"/>
+        <path class="edge" d="M234 406 L234 429" marker-end="url(#arrow)"/>
+        <path class="edge" d="M234 582 L234 605" marker-end="url(#arrow)"/>
+        <path class="edge" d="M234 758 L234 781" marker-end="url(#arrow)"/>
+        <!-- Row arrows: 5 to 6, 6 to 7, 7 to 8, 8 to 9, then the greyed 9 to 10, 10 to 11, 11 to 12. -->
+        <path class="edge" d="M264 859 L285 859" marker-end="url(#arrow)"/>
+        <path class="edge" d="M528 859 L549 859" marker-end="url(#arrow)"/>
+        <path class="edge" d="M792 859 L813 859" marker-end="url(#arrow)"/>
+        <path class="edge" d="M1056 859 L1077 859" marker-end="url(#arrow)"/>
+        <path class="edge off" d="M1320 859 L1341 859" marker-end="url(#arrow)"/>
+        <path class="edge off" d="M1512 859 L1533 859" marker-end="url(#arrow)"/>
+        <path class="edge off" d="M1704 859 L1725 859" marker-end="url(#arrow)"/>
+
+        <!-- Loop edges: 6, 7, 8 into the FIX node (x 300 to 490, y 706 to 762), then FIX into the side of step 4.
+             Lit when the event log says so. -->
+        <path class="edge loop" data-edge="6-fix" data-lit="false" d="M408 784 L408 764" marker-end="url(#arrow)"/>
+        <path class="edge loop" data-edge="7-fix" data-lit="false" d="M672 784 L672 748 L494 748" marker-end="url(#arrow)"/>
+        <path class="edge loop" data-edge="8-fix" data-lit="false" d="M936 784 L936 728 L494 728" marker-end="url(#arrow)"/>
+        <path class="edge loop" data-edge="fix-4" data-lit="false" d="M300 734 L267 734" marker-end="url(#arrow)"/>
+
+        <!-- Missing piece: spec check sends the spec back to the writer, along the gutter (x 264 to 300). -->
+        <path class="edge loop" data-edge="3-1" data-lit="false" d="M266 507 L278 507 L278 155 L268 155" marker-end="url(#arrow)"/>
+      </g>
+      <text class="edge-label" transform="rotate(-90 294 331)" x="294" y="331" text-anchor="middle">missing piece</text>
+
+      <!-- FIX node: the retry loop back to the builder. -->
+      <g data-node="fix" data-lit="false">
+        <rect class="box fix" x="300" y="706" width="190" height="56" rx="12"/>
+        <text class="fix-label" x="395" y="742" text-anchor="middle">Back to builder</text>
+      </g>
+
+      <!--
+        Each active step box has two parts:
+          top:    number, model (top right, agent steps), step name, then a fixed one-line description
+                  (or the try count on step 4)
+          bottom: a status pill (icon and word; view.js sizes it) and the time on the right
+        The note sits under the box (in the gap, for the column).
+      -->
+
+      <!-- Column: steps 1 to 4. -->
+      <g data-step="1" data-actor="human" data-state="waiting">
+        <rect class="box" x="24" y="80" width="240" height="150" rx="14"/>
+        <rect class="pill" x="32" y="187" width="224" height="34" rx="17"/>
+        <text class="num" x="40" y="110">1</text>
+        <text class="model" x="248" y="110" text-anchor="end"></text>
+        <text class="label" x="40" y="146">Write the spec</text>
+        <text class="detail" x="40" y="172">criteria, signal, recovery</text>
+        <text class="attempt" x="40" y="172"></text>
+        <text class="icon" x="42" y="212">○</text>
+        <text class="state" x="72" y="212">waiting</text>
+        <text class="time" x="248" y="212" text-anchor="end"></text>
+        <text class="note" x="40" y="249"></text>
+      </g>
+      <g data-step="2" data-actor="human" data-state="waiting">
+        <rect class="box" x="24" y="256" width="240" height="150" rx="14"/>
+        <rect class="pill" x="32" y="363" width="224" height="34" rx="17"/>
+        <text class="num" x="40" y="286">2</text>
+        <text class="model" x="248" y="286" text-anchor="end"></text>
+        <text class="label" x="40" y="322">QA reviews spec</text>
+        <text class="attempt" x="40" y="348"></text>
+        <text class="icon" x="42" y="388">○</text>
+        <text class="state" x="72" y="388">waiting</text>
+        <text class="time" x="248" y="388" text-anchor="end"></text>
+        <text class="note" x="40" y="425"></text>
+      </g>
+      <g data-step="3" data-actor="automation" data-state="waiting">
+        <rect class="box" x="24" y="432" width="240" height="150" rx="14"/>
+        <rect class="pill" x="32" y="539" width="224" height="34" rx="17"/>
+        <text class="num" x="40" y="462">3</text>
+        <text class="model" x="248" y="462" text-anchor="end"></text>
+        <text class="label" x="40" y="498">Spec check</text>
+        <text class="detail" x="40" y="524">template done, risk low</text>
+        <text class="attempt" x="40" y="524"></text>
+        <text class="icon" x="42" y="564">○</text>
+        <text class="state" x="72" y="564">waiting</text>
+        <text class="time" x="248" y="564" text-anchor="end"></text>
+        <text class="note" x="40" y="601"></text>
+      </g>
+      <g data-step="4" data-actor="agent" data-state="waiting">
+        <rect class="box" x="24" y="608" width="240" height="150" rx="14"/>
+        <rect class="pill" x="32" y="715" width="224" height="34" rx="17"/>
+        <text class="num" x="40" y="638">4</text>
+        <text class="model" x="248" y="638" text-anchor="end"></text>
+        <text class="label" x="40" y="674">Builder agent</text>
+        <text class="attempt" x="40" y="700"></text>
+        <text class="icon" x="42" y="740">○</text>
+        <text class="state" x="72" y="740">waiting</text>
+        <text class="time" x="248" y="740" text-anchor="end"></text>
+        <text class="note" x="40" y="777"></text>
+      </g>
+
+      <!-- Row: steps 5 to 9, left to right. -->
+      <g data-step="5" data-actor="agent" data-state="waiting">
+        <rect class="box" x="24" y="784" width="240" height="150" rx="14"/>
+        <rect class="pill" x="32" y="891" width="224" height="34" rx="17"/>
+        <text class="num" x="40" y="814">5</text>
+        <text class="model" x="248" y="814" text-anchor="end"></text>
+        <text class="label" x="40" y="850">Test agent</text>
+        <text class="detail" x="40" y="876">from spec, not from code</text>
+        <text class="attempt" x="40" y="876"></text>
+        <text class="icon" x="42" y="916">○</text>
+        <text class="state" x="72" y="916">waiting</text>
+        <text class="time" x="248" y="916" text-anchor="end"></text>
+        <text class="note" x="40" y="960"></text>
+      </g>
+      <g data-step="6" data-actor="automation" data-state="waiting">
+        <rect class="box" x="288" y="784" width="240" height="150" rx="14"/>
+        <rect class="pill" x="296" y="891" width="224" height="34" rx="17"/>
+        <text class="num" x="304" y="814">6</text>
+        <text class="model" x="512" y="814" text-anchor="end"></text>
+        <text class="label" x="304" y="850">Code checks</text>
+        <text class="detail" x="304" y="876">lint, unit, audit, gate</text>
+        <text class="attempt" x="304" y="876"></text>
+        <text class="icon" x="306" y="916">○</text>
+        <text class="state" x="336" y="916">waiting</text>
+        <text class="time" x="512" y="916" text-anchor="end"></text>
+        <text class="note" x="304" y="960"></text>
+      </g>
+      <g data-step="7" data-actor="agent" data-state="waiting">
+        <rect class="box" x="552" y="784" width="240" height="150" rx="14"/>
+        <rect class="pill" x="560" y="891" width="224" height="34" rx="17"/>
+        <text class="num" x="568" y="814">7</text>
+        <text class="model" x="776" y="814" text-anchor="end"></text>
+        <text class="label" x="568" y="850">Reviewer agent</text>
+        <text class="detail" x="568" y="876">code vs spec, checklist</text>
+        <text class="attempt" x="568" y="876"></text>
+        <text class="icon" x="570" y="916">○</text>
+        <text class="state" x="600" y="916">waiting</text>
+        <text class="time" x="776" y="916" text-anchor="end"></text>
+        <text class="note" x="568" y="960"></text>
+      </g>
+      <g data-step="8" data-actor="automation" data-state="waiting">
+        <rect class="box" x="816" y="784" width="240" height="150" rx="14"/>
+        <rect class="pill" x="824" y="891" width="224" height="34" rx="17"/>
+        <text class="num" x="832" y="814">8</text>
+        <text class="model" x="1040" y="814" text-anchor="end"></text>
+        <text class="label" x="832" y="850">Staging</text>
+        <text class="detail" x="832" y="876">deploy, browser tests</text>
+        <text class="attempt" x="832" y="876"></text>
+        <text class="icon" x="834" y="916">○</text>
+        <text class="state" x="864" y="916">waiting</text>
+        <text class="time" x="1040" y="916" text-anchor="end"></text>
+        <text class="note" x="832" y="960"></text>
+      </g>
+      <g data-step="9" data-actor="automation" data-state="waiting">
+        <rect class="box" x="1080" y="784" width="240" height="150" rx="14"/>
+        <rect class="pill" x="1088" y="891" width="224" height="34" rx="17"/>
+        <text class="num" x="1096" y="814">9</text>
+        <text class="model" x="1304" y="814" text-anchor="end"></text>
+        <text class="label" x="1096" y="850">Production</text>
+        <text class="detail" x="1096" y="876">merge and deploy</text>
+        <text class="attempt" x="1096" y="876"></text>
+        <text class="icon" x="1098" y="916">○</text>
+        <text class="state" x="1128" y="916">waiting</text>
+        <text class="time" x="1304" y="916" text-anchor="end"></text>
+        <text class="note" x="1096" y="960"></text>
+      </g>
+
+      <!-- Steps 10 to 12: greyed out, narrower. No status pill: they never change state. -->
+      <g data-step="10" data-actor="automation" data-state="inactive">
+        <rect class="box" x="1344" y="784" width="168" height="150" rx="14"/>
+        <text class="num" x="1356" y="814">10</text>
+        <text class="label" x="1356" y="850">Signal healthy?</text>
+        <text class="state" x="1356" y="892">not in this demo yet</text>
+      </g>
+      <g data-step="11" data-actor="automation" data-state="inactive">
+        <rect class="box" x="1536" y="784" width="168" height="150" rx="14"/>
+        <text class="num" x="1548" y="814">11</text>
+        <text class="label" x="1548" y="850">Auto recovery</text>
+        <text class="state" x="1548" y="892">not in this demo yet</text>
+      </g>
+      <g data-step="12" data-actor="human" data-state="inactive">
+        <rect class="box" x="1728" y="784" width="168" height="150" rx="14"/>
+        <text class="num" x="1740" y="814">12</text>
+        <text class="label" x="1740" y="850">Escape trace</text>
+        <text class="state" x="1740" y="892">not in this demo yet</text>
+      </g>
+    </svg>
+
+    <!-- Spec pane (work area, left). view.js fills it from the spec file, read-only. -->
+    <section id="spec" data-state="none" aria-label="Spec">No spec chosen. Add spec=… to the URL.</section>
+
+    <!-- Detail pane (L layout only, right of the spec): history, facts and links of one step. -->
+    <aside id="detail" data-detail-step="" data-pinned="false" aria-label="Step detail"></aside>
+
+    <!-- Board under test (QA layout only). Fixed address, no URL parameter. -->
+    <div id="board-caption">Board (site under test) · local copy · 127.0.0.1:4173</div>
+    <iframe id="board-frame" src="http://127.0.0.1:4173/" title="Board (site under test)" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+  </div>
+
+  <script type="module" src="view.js"></script>
+</body>
+</html>

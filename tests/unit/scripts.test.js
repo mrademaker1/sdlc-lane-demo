@@ -178,3 +178,84 @@ test('criteria-gate with no specs prints a message and exits 0', () => {
     assert.match(r.out, /no specs/);
   });
 });
+
+// ---- v2 checkbox risk answers ----
+const GOOD_V2 = readFileSync(join(REPO, 'tests', 'fixtures', 'specs', 'SPEC-902-good-v2.md'), 'utf8');
+
+// Write a spec named SPEC-902-*.md (matches the v2 fixture title) in a temp dir and run spec-check.
+function checkTextV2(text) {
+  return withTemp((dir) => {
+    const file = join(dir, 'SPEC-902-case.md');
+    writeFileSync(file, text);
+    return run('spec-check.mjs', [file]);
+  });
+}
+
+// Pass case helper: edit the v2 fixture, expect exit 0 and a PASS risk-answers line.
+function expectPassV2(label, edit) {
+  test(`spec-check v2 passes: ${label}`, () => {
+    const edited = edit(GOOD_V2);
+    const r = checkTextV2(edited);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /PASS .*risk-answers: risk: low \(all 4 No\)/, r.out);
+  });
+}
+
+// Fail case helper: edit the v2 fixture, expect exit 1 and a FAIL risk-answers line matching `msg`.
+function expectFailV2(label, edit, msg) {
+  test(`spec-check v2 fails: ${label}`, () => {
+    const edited = edit(GOOD_V2);
+    assert.notEqual(edited, GOOD_V2, 'test setup: edit changed nothing');
+    const r = checkTextV2(edited);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /FAIL .*risk-answers:/, r.out);
+    assert.match(r.out, msg, r.out);
+  });
+}
+
+test('spec-check v2 fixture passes and reports risk: low', () => {
+  const r = checkTextV2(GOOD_V2);
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /FAIL/);
+  assert.match(r.out, /risk: low/);
+});
+
+// A v2 spec with "## Rollback" instead of "## Recovery" fails the recovery check.
+test('spec-check v2 fails: Rollback heading instead of Recovery', () => {
+  const edited = GOOD_V2.replace('## Recovery', '## Rollback');
+  assert.notEqual(edited, GOOD_V2, 'test setup: edit changed nothing');
+  const r = checkTextV2(edited);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /FAIL .*recovery: section missing/, r.out);
+});
+
+// A v2 spec with an empty Recovery section fails the recovery check.
+test('spec-check v2 fails: Recovery is empty', () => {
+  const edited = GOOD_V2.replace('Redeploy previous version. Last used: drill, 30 Oct.\n', '');
+  assert.notEqual(edited, GOOD_V2, 'test setup: edit changed nothing');
+  const r = checkTextV2(edited);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /FAIL .*recovery: Recovery is empty/, r.out);
+});
+
+test('spec-check v1 good fixture reports risk: low', () => {
+  const r = checkText(GOOD);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /risk: low \(all 4 No\)/);
+});
+
+expectPassV2('capital X in the box', (t) => t.replace('- [x] Harm members?', '- [X] Harm members?'));
+expectPassV2('lowercase "no" answer', (t) => t.replace('- [x] Harm members? No', '- [x] Harm members? no'));
+expectFailV2('an unticked box', (t) => t.replace('- [x] Harm members?', '- [ ] Harm members?'), /"Harm members\?" not confirmed: not this lane/);
+expectFailV2('an answer is Yes', (t) => t.replace('Lose data or money? No', 'Lose data or money? Yes'), /"Lose data or money\?" is "Yes", must be "No"/);
+expectFailV2('a question is missing', (t) => t.replace('- [x] Impossible to undo? No\n', ''), /"Impossible to undo\?" missing/);
+expectFailV2(
+  'a v1-only question in a v2 spec',
+  (t) => t.replace('- [x] Touches login, permissions or personal data? No', '- [x] Reaches customers? No'),
+  /unknown risk question "Reaches customers\?"/,
+);
+expectFailV2(
+  'both forms in one spec',
+  (t) => t.replace('- [x] Impossible to undo? No', '- Impossible to undo? no'),
+  /use one form/,
+);

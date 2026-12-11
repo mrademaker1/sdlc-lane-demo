@@ -43,6 +43,70 @@ export function validate(obj) {
   return { ok: true };
 }
 
+// One-line "what happens here" text per step, for the v2 detail pane.
+// Wording comes from docs/tier1-picture.md and the step descriptions on the v1 page.
+export const STEP_HELP = {
+  1: 'Write the spec: acceptance criteria with IDs, the signal that watches it, how to roll it back.',
+  2: 'QA reviews the spec: testable? right signal? recovery real?',
+  3: 'Spec check: template complete, risk = low.',
+  4: 'The builder agent writes the code from the spec.',
+  5: 'The test agent writes tests from the spec, not from the code.',
+  6: 'Code checks: lint, unit tests, security scan, every criterion has a passing test.',
+  7: 'The reviewer agent checks the code against the spec and the review checklist.',
+  8: 'Staging: deploy, browser tests.',
+  9: 'Production: merge and deploy.',
+  10: 'Not in this demo yet.',
+  11: 'Not in this demo yet.',
+  12: 'Not in this demo yet.',
+};
+
+const FACT_MAX = 80;
+const FACT_COUNT = 6;
+const LINK_LABEL_MAX = 40;
+const LINK_COUNT = 3;
+
+// Cut a string to `max` characters (by character, so an emoji is never cut in half).
+function cutChars(text, max) {
+  const chars = Array.from(text);
+  return chars.length <= max ? text : chars.slice(0, max).join('');
+}
+
+// True for a usable link URL: starts with https:// and parses.
+function isHttpsUrl(url) {
+  if (typeof url !== 'string' || !url.startsWith('https://')) return false;
+  try {
+    new URL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Clean the optional facts and links of a raw event. Never throws.
+// facts: strings only, each cut to 80 characters, first 6.
+// links: { label, url } with a non-empty label (cut to 40) and an https:// url, first 3.
+export function sanitizeExtras(obj) {
+  let facts = [];
+  let links = [];
+  try {
+    const rawFacts = obj ? obj.facts : undefined;
+    if (Array.isArray(rawFacts)) {
+      facts = rawFacts.filter((f) => typeof f === 'string').map((f) => cutChars(f, FACT_MAX)).slice(0, FACT_COUNT);
+    }
+    const rawLinks = obj ? obj.links : undefined;
+    if (Array.isArray(rawLinks)) {
+      links = rawLinks
+        .filter((l) => l !== null && typeof l === 'object' && !Array.isArray(l)
+          && typeof l.label === 'string' && l.label !== '' && isHttpsUrl(l.url))
+        .map((l) => ({ label: cutChars(l.label, LINK_LABEL_MAX), url: l.url }))
+        .slice(0, LINK_COUNT);
+    }
+  } catch {
+    return { facts: [], links: [] };
+  }
+  return { facts, links };
+}
+
 // Stable sort by ms (Array.prototype.sort is stable in modern engines; the index is a safety net).
 function sortByMs(events) {
   return events
@@ -73,7 +137,15 @@ export function parseLog(text) {
       skipped += 1;
       continue;
     }
-    events.push({ ...obj, ms: Date.parse(obj.t) });
+    // Optional facts and links (read by the v2 page): replace with the cleaned arrays, and
+    // drop the key when nothing is left. A bad field never costs the event.
+    const event = { ...obj, ms: Date.parse(obj.t) };
+    const extras = sanitizeExtras(obj);
+    if (extras.facts.length > 0) event.facts = extras.facts;
+    else delete event.facts;
+    if (extras.links.length > 0) event.links = extras.links;
+    else delete event.links;
+    events.push(event);
   }
   return { events: sortByMs(events), skipped };
 }
@@ -145,6 +217,34 @@ export function reduce(events, nowMs) {
   }
   result.fixLit = edges['6-fix'] || edges['7-fix'] || edges['8-fix'];
   return result;
+}
+
+// Per-step history of the latest run, oldest first: { 1: [{ ms, state, note, facts, links }], ... }.
+// Used by the v2 detail pane. Accepts unsorted input.
+export function stepHistory(events) {
+  const history = {};
+  for (let n = 1; n <= 12; n += 1) history[n] = [];
+  if (!events || events.length === 0) return history;
+  const sorted = sortByMs(events);
+  const run = sorted[sorted.length - 1].run;
+  for (const e of sorted) {
+    if (e.run !== run || !history[e.step]) continue;
+    history[e.step].push({
+      ms: e.ms,
+      state: e.state,
+      note: typeof e.note === 'string' && e.note !== '' ? e.note : null,
+      facts: Array.isArray(e.facts) ? e.facts : [],
+      links: Array.isArray(e.links) ? e.links : [],
+    });
+  }
+  return history;
+}
+
+// Step number of the last event of the latest run, or null when there are no events.
+export function focusStep(events) {
+  if (!events || events.length === 0) return null;
+  const sorted = sortByMs(events);
+  return sorted[sorted.length - 1].step;
 }
 
 // Delay of each event from the first one, in ms. Used to replay a recorded run in real time.

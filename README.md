@@ -43,6 +43,22 @@ A one-screen picture of the pipeline that lights up as steps run. Event format: 
 - "Network off" means no internet. The view still needs `127.0.0.1`, because browsers block `fetch` on `file://`.
 - Not deployed: `deploy.yml` uploads `site/` only.
 
+### Live view v2
+The pipeline beside the human work: a read-only spec pane, a detail pane for each step, and a QA layout with the spec next to the board. The step 1 page above is unchanged.
+
+- Use two terminals, both on this machine only:
+  1. `npm run serve`: the board on `127.0.0.1:4173` (the QA layout frames it).
+  2. `npm run live-view`: the pages on `127.0.0.1:4174`.
+- Replay: `http://127.0.0.1:4174/v2/?mode=replay&log=logs/sample-run-v2.jsonl&spec=demo/SPEC-014-due-date-v2.md`
+- Live: `http://127.0.0.1:4174/v2/?mode=live&log=logs/live.jsonl&spec=specs/<file>` (for example `specs/SPEC-014-due-date.md`, which exists only after step 1 copies the spec there; until then the pane says "Spec not written yet"). Live still needs a writer for the log.
+- `log=` and `spec=` are paths from the site root (`live-view/`), on the same origin only. `spec=` has no default. Without it the pane says no spec is chosen.
+- Layouts: the pipeline (L) is the default. `layout=qa` opens the QA layout (spec left, board right). Press `v` or click the header button to switch.
+- Detail pane (L layout): follows the latest step. Click a step to pin it. Click it again, or press `Esc`, to follow the run again.
+- After clicking inside the board frame, keys go to the board. Click the page header (or use the button) before pressing `v` or `Esc`.
+- Edit the spec in VS Code. The page re-reads it every second, so a save shows within about a second. The page never writes to it.
+- In replay, the spec pane shows the spec file as it is now, not as it was at each step of the recorded run. Live mode matches, because the file is edited at step 2.
+- Optional `facts` and `links` on events show in the detail pane. See `docs/live-view-format.md`.
+
 ## Say these on stage (honest simplifications)
 - QA approval is a line in the spec. The repo owner is the only person in the repo.
 - CODEOWNERS marks QA-owned files but cannot force a second reviewer in a one-person repo.

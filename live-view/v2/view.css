@@ -1,0 +1,220 @@
+/* Live pipeline view v2. Light and dark via prefers-color-scheme.
+   Same palette as ../view.css. Lines and labels use mid-tone #64748b so they read on both. */
+
+:root {
+  /* Native parts (scrollbars) follow the theme. */
+  color-scheme: light dark;
+  --bg: #f8fafc;
+  --text: #0f172a;
+  --line: #64748b;
+  --alert: #dc2626;
+  --warn: #b45309;
+  --human-fill: #dbeafe; --human-stroke: #1e40af; --human-text: #1e3a8a;
+  --agent-fill: #ffedd5; --agent-stroke: #c2410c; --agent-text: #7c2d12;
+  --auto-fill: #dcfce7;  --auto-stroke: #15803d;  --auto-text: #14532d;
+  --off-fill: #e2e8f0;
+  --pill-fill: #ffffff;
+  --pill-text: #0f172a;
+  --ok: #15803d;
+  /* Panels (spec, detail) */
+  --panel: #ffffff;
+  --panel-soft: #f1f5f9;
+  --accent: #2563eb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f172a;
+    --text: #f1f5f9;
+    --alert: #f87171;
+    --warn: #fbbf24;
+    --human-fill: #1e3a8a; --human-stroke: #93c5fd; --human-text: #dbeafe;
+    --agent-fill: #7c2d12; --agent-stroke: #fdba74; --agent-text: #ffedd5;
+    --auto-fill: #14532d;  --auto-stroke: #86efac;  --auto-text: #dcfce7;
+    --off-fill: #1e293b;
+    --pill-fill: #0b1120;
+    --pill-text: #f1f5f9;
+    --ok: #4ade80;
+    --panel: #162033;
+    --panel-soft: #1e293b;
+    --accent: #60a5fa;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+
+/* Fixed 1920x1080 stage (16:9 screen share). view.js scales it to fit the window. */
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+
+/* ---- Header (y 0 to 64) ---- */
+header { position: absolute; left: 24px; right: 24px; top: 0; height: 64px; display: flex; align-items: center; gap: 24px; z-index: 3; }
+h1 { margin: 0; font-size: 32px; }
+#mode { font-size: 24px; font-weight: 700; color: var(--line); }
+#run { font-size: 22px; color: var(--line); }
+#skipped { font-size: 22px; font-weight: 700; color: var(--warn); }
+#skipped[hidden] { display: none; }
+/* QA status line: only in the QA layout. Plain status text (no border, not button-like), right-aligned. */
+#where { display: none; margin-left: auto; font-size: 20px; font-weight: 400; color: var(--line); }
+#layout-toggle { font: inherit; font-size: 20px; font-weight: 700; padding: 6px 18px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel-soft); color: var(--text); cursor: pointer; }
+#stage[data-layout="l"] #layout-toggle { margin-left: auto; }
+#stage[data-layout="qa"] #where { display: block; }
+
+/* ---- Panels: positions per layout ---- */
+#spec, #detail {
+  position: absolute; z-index: 2; overflow: auto;
+  background: var(--panel); border: 2px solid var(--line); border-radius: 14px;
+}
+/* L layout: spec 960 px of the work area (x 300 to 1896, y 80 to 696), 16 px gap, detail the rest (620 px). */
+#spec { left: 300px; top: 80px; width: 960px; height: 616px; padding: 16px 24px; }
+#detail { left: 1276px; top: 80px; width: 620px; height: 616px; padding: 16px 24px; }
+
+/* QA layout: pipeline and detail hidden. Spec left at full height, board right. */
+#stage[data-layout="qa"] #pipeline,
+#stage[data-layout="qa"] #detail { display: none; }
+#stage[data-layout="qa"] #spec { left: 24px; top: 80px; width: 924px; height: 976px; }
+#board-caption, #board-frame { display: none; position: absolute; left: 972px; width: 924px; z-index: 2; }
+#stage[data-layout="qa"] #board-caption { display: block; top: 80px; height: 32px; font-size: 20px; color: var(--line); }
+#stage[data-layout="qa"] #board-frame { display: block; top: 116px; height: 940px; border: 2px solid var(--line); border-radius: 14px; background: #ffffff; }
+
+/* ---- Pipeline (SVG). Rules are scoped to #pipeline so the HTML panels keep their own look. ---- */
+#pipeline { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+/* Only active steps take clicks (pin the detail pane to that step). */
+#pipeline [data-step]:not([data-state="inactive"]) { pointer-events: auto; cursor: pointer; }
+
+#pipeline .edge { fill: none; stroke: var(--line); stroke-width: 4; }
+#pipeline .edge.off { stroke-dasharray: 8 8; opacity: 0.5; }
+#pipeline .edge.loop { opacity: 0.35; stroke-dasharray: 10 8; }
+#pipeline .edge.loop[data-lit="true"] { opacity: 1; stroke: var(--alert); stroke-width: 6; stroke-dasharray: none; }
+/* Edge labels get a background-coloured halo, so a nearby line never runs through the words. */
+#pipeline .edge-label {
+  fill: var(--line); font-size: 17px; font-style: italic;
+  paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round;
+}
+
+/* Boxes: actor colours by data-actor. */
+#pipeline .box { stroke-width: 4; }
+#pipeline [data-actor="human"] .box { fill: var(--human-fill); stroke: var(--human-stroke); }
+#pipeline [data-actor="agent"] .box { fill: var(--agent-fill); stroke: var(--agent-stroke); }
+#pipeline [data-actor="automation"] .box { fill: var(--auto-fill); stroke: var(--auto-stroke); }
+#pipeline [data-actor="human"] text { fill: var(--human-text); }
+#pipeline [data-actor="agent"] text { fill: var(--agent-text); }
+#pipeline [data-actor="automation"] text { fill: var(--auto-text); }
+
+/* Top part of a step: what the step is. Sized to fit a 240 px box. */
+#pipeline .num { font-size: 22px; font-weight: 700; }
+#pipeline .label { font-size: 23px; font-weight: 700; }
+#pipeline .model { font-size: 16px; }
+#pipeline .attempt { font-size: 18px; }
+#pipeline .detail { font-size: 16px; opacity: 0.85; }
+
+/* Status pill: neutral pill sized to its word by view.js. Only the icon is coloured. */
+#pipeline .pill { fill: var(--pill-fill); }
+#pipeline [data-step] .state { fill: var(--pill-text); }
+#pipeline [data-step] .icon { fill: var(--pill-text); }
+#pipeline [data-state="passed"] .icon { fill: var(--ok); }
+#pipeline [data-state="failed"] .icon { fill: var(--alert); }
+#pipeline [data-state="bounced"] .icon,
+#pipeline [data-state="needs-person"] .icon { fill: var(--warn); }
+#pipeline [data-state="waiting"] .pill { fill: var(--off-fill); }
+#pipeline [data-state="waiting"] .icon,
+#pipeline [data-state="waiting"] .state { fill: var(--line); }
+#pipeline .icon { font-size: 21px; font-weight: 700; }
+#pipeline .state { font-size: 21px; font-weight: 700; }
+#pipeline .time { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* "needs a person" is wide, and the time means little while a person is needed. Hide it. */
+#pipeline [data-state="needs-person"] .time { display: none; }
+
+/* Note under the box: page text colour, with a halo so an edge behind it is masked, not crossed. */
+#pipeline [data-step] .note {
+  font-size: 16px; font-style: italic; fill: var(--text);
+  paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round;
+}
+
+/* Waiting steps are dimmed. The state word still says "waiting". */
+#pipeline [data-state="waiting"] { opacity: 0.55; }
+
+/* Running: pulsing border. The word "running" is always shown too. */
+#pipeline [data-state="running"] .box { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse {
+  0%, 100% { stroke-width: 4; }
+  50% { stroke-width: 12; }
+}
+/* Reduced motion: no pulse, a static thick dashed border instead. */
+@media (prefers-reduced-motion: reduce) {
+  #pipeline [data-state="running"] .box { animation: none; stroke-width: 8; stroke-dasharray: 14 8; }
+}
+
+/* End states. Colour plus the word. */
+#pipeline [data-state="failed"] .box { stroke: var(--alert); stroke-width: 8; }
+#pipeline [data-state="bounced"] .box,
+#pipeline [data-state="needs-person"] .box { stroke: var(--warn); stroke-width: 8; }
+
+/* Pinned step (class set by view.js): an accent halo around the box, drawn as four hard shadows.
+   The box keeps its own border colour, so a failed or passed step still reads as failed or passed. */
+#pipeline [data-step].pinned .box {
+  filter: drop-shadow(4px 0 0 var(--accent)) drop-shadow(-4px 0 0 var(--accent)) drop-shadow(0 4px 0 var(--accent)) drop-shadow(0 -4px 0 var(--accent));
+}
+
+/* Steps 10 to 12: dashed box stays dim; the text is not dimmed with it, so it reads in dark mode.
+   Small text so "not in this demo yet" fits 168 px. */
+#pipeline [data-state="inactive"] .box { fill: var(--off-fill); stroke: var(--line); stroke-dasharray: 10 8; opacity: 0.6; }
+#pipeline [data-state="inactive"] text,
+#pipeline [data-state="inactive"] .state { fill: var(--text); opacity: 0.75; }
+#pipeline [data-state="inactive"] .label { font-size: 17px; }
+#pipeline [data-state="inactive"] .state { font-size: 14px; font-weight: 600; }
+
+/* FIX node: grey until a check fails, then lit. */
+#pipeline .box.fix { fill: var(--bg); stroke: var(--line); stroke-dasharray: 10 8; }
+#pipeline .fix-label { fill: var(--line); font-size: 20px; font-weight: 700; }
+#pipeline [data-node="fix"][data-lit="true"] .box.fix { fill: var(--agent-fill); stroke: var(--alert); stroke-width: 6; stroke-dasharray: none; }
+#pipeline [data-node="fix"][data-lit="true"] .fix-label { fill: var(--agent-text); }
+
+/* ---- Spec pane ---- */
+#spec[data-state="none"], #spec[data-state="missing"], #spec[data-state="loading"] { font-size: 24px; color: var(--line); }
+.spec-title { margin: 0 0 4px; font-size: 30px; line-height: 1.2; }
+.spec-qa { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+.spec-qa .qa-mark { display: inline-block; width: 1.3em; font-size: 1.1em; }
+.spec-qa[data-qa="approved"] .qa-mark { color: var(--ok); }
+.spec-qa[data-qa="pending"] .qa-mark { color: var(--line); }
+.spec-qa:not([data-qa="approved"]):not([data-qa="pending"]) .qa-mark { color: var(--warn); }
+.spec-body { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+.spec-section { grid-column: 1 / -1; font-size: 19px; line-height: 1.4; }
+.spec-section[data-name="Signal"], .spec-section[data-name="Rollback"], .spec-section[data-name="Recovery"] { grid-column: auto; }
+.spec-section h3 { margin: 12px 0 4px; font-size: 17px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--line); }
+.spec-section p { margin: 0 0 4px; }
+.spec-section ul { margin: 0; padding-left: 22px; }
+.ac { margin-bottom: 5px; }
+.ac b { font-weight: 700; }
+.spec-section code { background: var(--panel-soft); padding: 1px 5px; border-radius: 4px; font-size: 17px; }
+/* Two columns, each as wide as its longest row, so the long question stays on one line. */
+.risk-list { display: grid; grid-template-columns: max-content max-content; gap: 4px 28px; }
+/* Row reads: question, bold answer right beside it, then the box ("Harm members? No ☑"). */
+.risk-item { display: flex; gap: 10px; align-items: baseline; white-space: nowrap; }
+.risk-item .box { font-size: 22px; }
+.risk-item[data-checked="true"] .box { color: var(--ok); }
+.risk-item[data-checked="false"] .box { color: var(--alert); }
+.risk-item .answer { font-weight: 700; }
+/* Status row under the spec title: QA status and the risk roll-up side by side. */
+.spec-status { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
+.spec-status .spec-qa { margin-bottom: 0; }
+.risk-rollup { display: inline-block; font-size: 20px; font-weight: 700; padding: 4px 14px; border-radius: 8px; border: 2px solid var(--line); }
+.risk-rollup[data-low="true"] { border-color: var(--ok); color: var(--ok); }
+.risk-rollup[data-low="false"] { border-color: var(--warn); color: var(--warn); }
+
+/* ---- Detail pane ---- */
+.detail-title { margin: 0 0 4px; font-size: 28px; }
+.detail-help { margin: 0 0 8px; font-size: 19px; color: var(--line); line-height: 1.35; }
+.detail-pin { margin: 0 0 8px; font-size: 16px; color: var(--accent); }
+.detail-empty { font-size: 19px; color: var(--line); }
+.history-row { padding: 8px 0; border-top: 1px solid var(--line); font-size: 19px; line-height: 1.35; }
+.history-head { display: flex; gap: 14px; align-items: baseline; font-weight: 700; }
+.history-time { font-variant-numeric: tabular-nums; color: var(--line); font-weight: 600; }
+.history-row .icon { display: inline-block; width: 1.3em; font-weight: 700; }
+.history-row[data-state="passed"] .icon { color: var(--ok); }
+.history-row[data-state="failed"] .icon { color: var(--alert); }
+.history-row[data-state="bounced"] .icon,
+.history-row[data-state="needs-person"] .icon { color: var(--warn); }
+.history-note { margin-top: 2px; font-style: italic; }
+.fact { margin: 2px 0 0 4px; }
+.fact::before { content: "• "; color: var(--line); }
+a.link { display: inline-block; margin: 4px 16px 0 0; color: var(--accent); font-weight: 600; }
