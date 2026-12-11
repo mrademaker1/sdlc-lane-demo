@@ -12,5 +12,14 @@ Four stakes questions. Answer them in the spec under "Risk answers".
 - All four "no" is the first gate only. Spec check enforces it.
 - Later gates (clear signal, rollback we have used, overrides) are not checked by the demo scripts yet.
 
+## v2 form
+Checkbox answers, in `quality/spec-template-v2.md`. Spec check picks the form per spec.
+- Questions: Harm members? Lose data or money? Impossible to undo? Touches login, permissions or personal data?
+- Tick each box to confirm the answer is No: `- [x] Harm members? No`.
+- Any unticked box means not this lane.
+- Use one form per spec. Mixing checkboxes and plain answers fails.
+- "Reaches customers?" was replaced. Members and customers are the same people.
+- The "risk: low" roll-up is computed by spec check, never typed into the spec.
+
 ## Owner
 - QA owns this file, with dev leadership. Changes need QA review.

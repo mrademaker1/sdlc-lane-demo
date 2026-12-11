@@ -50,3 +50,14 @@ This file may be copied into a public repo: keep names, personal paths and accou
 ## Open questions
 - Does the hook route give the start and stop of each subagent reliably? If not, the fallback is for the agents to write their own start and stop lines to the log.
 - Should the recorded fallback run be committed in the repo, or kept outside it?
+
+## v2 (step 1b), 2026-12-09
+Decisions from the approved v2 brief. Built before rehearsal 1. Order: v2 build, rehearsal 1, step 2 live writers, rehearsal 2.
+- **Alongside, not instead:** the step 1 page, its URL and its tests stay as they are. The v2 page lives at `/v2/`. The current spec template and specs stay valid.
+- **Need:** one screen where the human work (writing and reviewing the spec) sits beside the pipeline, plus a QA view with the spec beside the app under test.
+- **IN:** two layouts (an L layout and a QA side-by-side layout) with a header button and a key to switch; a read-only spec pane that refreshes; a detail pane with facts, history and links per step; v2 spec files with checkbox risk answers that roll up to "Low risk"; the serving needed to show specs and frame the board; tests and docs.
+- **OUT:** editing the spec in the page; approve and send-back buttons; live writers and hooks (step 2); presenter "moment" and "app" toggles; embedding GitHub or full Playwright reports; the QA-tool idea; anything in `site/`; the event-log timeline strip (3c).
+- **Approved extras:** click a step to pin its detail (Esc or a second click unpins); a QA-view status line.
+- **Event format:** optional `facts` and `links`, still `v: 1`. See `docs/live-view-format.md`.
+- **Risk question:** "Reaches customers?" is replaced in the v2 form, because members and customers are the same people. The roll-up is computed, never typed into the spec.
+- **Done when:** v2 reads clearly at 16:9 in light and dark; the spec pane shows a computed risk roll-up and refreshes within about 1 s of a save; the detail pane shows the failure facts of the v2 sample run; all step 1 tests pass unchanged.

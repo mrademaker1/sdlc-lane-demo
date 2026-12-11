@@ -10,8 +10,9 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { statSync } from 'node:fs';
-import { dirname, extname, resolve, sep } from 'node:path';
+import { dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveRequest } from './serve-paths.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HOST = '127.0.0.1';
@@ -50,6 +51,7 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.jsonl': 'application/x-ndjson; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 };
@@ -79,9 +81,11 @@ const server = createServer(async (req, res) => {
     if (pathname.includes('\0')) return send(res, 400, 'Bad request');
     if (pathname.endsWith('/')) pathname += 'index.html';
 
-    // Resolve and make sure the result stays inside the served root (blocks ../ traversal).
-    const target = resolve(SITE, '.' + sep + pathname);
-    if (target !== SITE && !target.startsWith(SITE + sep)) return send(res, 403, 'Forbidden');
+    // Resolve via the path rules: inside the served root (403 on ../ traversal), or a spec mount.
+    const hit = resolveRequest(rootArg, pathname);
+    if (hit.status === 403) return send(res, 403, 'Forbidden');
+    if (hit.status) return send(res, 404, 'Not found');
+    const target = hit.file;
 
     const info = await stat(target);
     if (!info.isFile()) return send(res, 404, 'Not found');

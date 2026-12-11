@@ -4,7 +4,7 @@ Which checks run, in what order. Fail early. Any failed check stops the change.
 
 | Step | Check | Where | What it proves |
 |---|---|---|---|
-| 1 | Spec check | `node scripts/spec-check.mjs` | Spec has all six parts, AC IDs in order, signal on the list, rollback filled, risk answers all "no", QA review approved |
+| 1 | Spec check | `node scripts/spec-check.mjs` | Spec has all six parts, AC IDs in order, signal on the list, rollback filled (v2 specs call this section "Recovery"), risk answers all "no" (plain v1 answers or ticked v2 checkboxes, both accepted), QA review approved |
 | 2 | Lint | PR workflow (ESLint, minimal config) | Code follows basic rules |
 | 3 | Unit tests | PR workflow (`node --test`) | Card logic works |
 | 4 | Security scan | PR workflow (`npm audit --audit-level=high`) | No known high or critical package flaws |

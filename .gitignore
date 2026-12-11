@@ -15,3 +15,8 @@ live-view/logs/live*.jsonl
 # so the public repo carries demo content and not a build diary.
 handoff.local.md
 learning.local.md
+# Any other working file (plans, drafts) named *.local.md, so agents can read it in the repo
+# without it ever being committed.
+*.local.md
+# Plan-mode plan files, if plansDirectory points here (personal setting). Never committed.
+plans/

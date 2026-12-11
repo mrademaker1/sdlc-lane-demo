@@ -41,3 +41,47 @@ for (const { name, port } of SERVERS) {
     }
   });
 }
+
+// ---------- spec mounts (live view v2) ----------
+const LV = 'http://127.0.0.1:4174';
+
+// Proves: the v2 sample spec is served from demo/ as markdown.
+test('live view serves the v2 demo spec as markdown', async ({ request }) => {
+  const res = await request.get(`${LV}/demo/SPEC-014-due-date-v2.md`);
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-type']).toMatch(/^text\/markdown/);
+});
+
+// Proves: specs/ is mounted for files that match the spec name pattern.
+test('live view serves a spec from specs/', async ({ request }) => {
+  const res = await request.get(`${LV}/specs/SPEC-001-heading.md`);
+  expect(res.status()).toBe(200);
+});
+
+// Proves: a file under specs/ that does not match the name pattern is a 404.
+test('live view refuses a non-spec file under specs/', async ({ request }) => {
+  const res = await request.get(`${LV}/specs/notes.md`);
+  expect(res.status()).toBe(404);
+});
+
+// Proves: traversal out of the mount never returns a file. Raw and encoded forms are sent;
+// some clients normalize the dots, so the check is "not 200", not a fixed code.
+test('live view refuses traversal out of the spec mounts', async ({ request }) => {
+  for (const path of ['/specs/%2e%2e/package.json', '/specs/..%2fpackage.json', '/specs/%2e%2e%2fpackage.json',
+    '/demo/%2e%2e/package.json', '/specs/SPEC-001-heading.md/../../package.json']) {
+    const res = await request.get(`${LV}${path}`);
+    expect(res.status(), path).not.toBe(200);
+  }
+});
+
+// Proves: the board server does not mount specs/.
+test('board server does not serve specs', async ({ request }) => {
+  const res = await request.get('http://127.0.0.1:4173/specs/SPEC-001-heading.md');
+  expect(res.status()).toBe(404);
+});
+
+// Proves: the existing step 1 page is still served.
+test('live view still serves the step 1 page', async ({ request }) => {
+  const res = await request.get(`${LV}/`);
+  expect(res.status()).toBe(200);
+});

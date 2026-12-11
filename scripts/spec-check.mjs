@@ -15,8 +15,14 @@ const ROOT = process.env.SPEC_ROOT
 // The five headings, in the required order.
 const SECTIONS = ['Summary', 'Acceptance criteria', 'Signal', 'Rollback', 'Risk answers'];
 
+// v2 form: the same five, with "Recovery" in place of "Rollback".
+const SECTIONS_V2 = ['Summary', 'Acceptance criteria', 'Signal', 'Recovery', 'Risk answers'];
+
 // The four stakes questions. Every answer must be "no".
 const RISK_QUESTIONS = ['Harm members?', 'Lose data or money?', 'Impossible to undo?', 'Reaches customers?'];
+
+// v2 form: same first three, the fourth is replaced (members and customers are the same people).
+const RISK_QUESTIONS_V2 = ['Harm members?', 'Lose data or money?', 'Impossible to undo?', 'Touches login, permissions or personal data?'];
 
 // Read signal names: every "## name" heading in quality/signal-list.md.
 function loadSignals() {
@@ -78,13 +84,17 @@ function checkSpec(file, signals) {
   else if (qm[1] !== 'approved') add('qa-review', false, `QA review is "${qm[1]}", must be "approved"`);
   else add('qa-review', true, 'approved');
 
+  // Form of this spec: v2 if the Risk answers section has any checkbox line, else v1 (or none).
+  const isV2 = (spec.bodies['Risk answers'] || []).some((l) => /^-\s+\[[ xX]\]/.test(l));
+  const sections = isV2 ? SECTIONS_V2 : SECTIONS;
+
   // Sections: all present, exact names, right order, no extras.
-  const missing = SECTIONS.filter((s) => !spec.headings.includes(s));
-  const extra = spec.headings.filter((h) => !SECTIONS.includes(h));
-  const inOrder = SECTIONS.every((s, i) => spec.headings[i] === s);
+  const missing = sections.filter((s) => !spec.headings.includes(s));
+  const extra = spec.headings.filter((h) => !sections.includes(h));
+  const inOrder = sections.every((s, i) => spec.headings[i] === s);
   if (missing.length) add('sections', false, `missing: ${missing.join(', ')}`);
   else if (extra.length) add('sections', false, `unexpected heading: ${extra.join(', ')}`);
-  else if (!inOrder) add('sections', false, `wrong order, expected: ${SECTIONS.join(', ')}`);
+  else if (!inOrder) add('sections', false, `wrong order, expected: ${sections.join(', ')}`);
   else add('sections', true, 'all 5 headings present, in order');
 
   // Summary must have content.
@@ -118,24 +128,57 @@ function checkSpec(file, signals) {
     else add('signal', true, sm[1]);
   }
 
-  // Rollback: section must be non-empty.
-  if (!spec.headings.includes('Rollback')) add('rollback', false, 'section missing');
-  else if (nonEmpty('Rollback').length === 0) add('rollback', false, 'Rollback is empty');
-  else add('rollback', true, 'filled');
+  // v2 specs: Recovery section must be non-empty.
+  if (isV2) {
+    if (!spec.headings.includes('Recovery')) add('recovery', false, 'section missing');
+    else if (nonEmpty('Recovery').length === 0) add('recovery', false, 'Recovery is empty');
+    else add('recovery', true, 'filled');
+  } else {
+    // v1 specs (and no risk form): Rollback section must be non-empty.
+    if (!spec.headings.includes('Rollback')) add('rollback', false, 'section missing');
+    else if (nonEmpty('Rollback').length === 0) add('rollback', false, 'Rollback is empty');
+    else add('rollback', true, 'filled');
+  }
 
-  // Risk answers: all four present, all "no".
+  // Risk answers: form chosen per spec. No checkbox lines = v1 (plain "- Question no").
+  // Checkbox lines = v2 ("- [x] Question No"). Mixing the two fails.
   if (!spec.headings.includes('Risk answers')) {
     add('risk-answers', false, 'section missing');
   } else {
     const body = nonEmpty('Risk answers');
+    const isBox = (l) => /^-\s+\[[ xX]\]/.test(l);
+    const boxes = body.filter(isBox);
+    const plain = body.filter((l) => /^- /.test(l) && !isBox(l));
     const problems = [];
-    for (const q of RISK_QUESTIONS) {
-      const line = body.map((l) => new RegExp(`^-\\s+${q.replace('?', '\\?')}\\s*(\\S+)\\s*$`, 'i').exec(l)).find(Boolean);
-      if (!line) problems.push(`"${q}" missing`);
-      else if (line[1].toLowerCase() !== 'no') problems.push(`"${q}" is "${line[1]}", must be "no" (not this lane)`);
+    const esc = (q) => q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (boxes.length && plain.length) {
+      problems.push('use one form: all checkboxes (v2) or all plain answers (v1)');
+    } else if (boxes.length === 0) {
+      // v1 rules, unchanged.
+      for (const q of RISK_QUESTIONS) {
+        const line = body.map((l) => new RegExp(`^-\\s+${q.replace('?', '\\?')}\\s*(\\S+)\\s*$`, 'i').exec(l)).find(Boolean);
+        if (!line) problems.push(`"${q}" missing`);
+        else if (line[1].toLowerCase() !== 'no') problems.push(`"${q}" is "${line[1]}", must be "no" (not this lane)`);
+      }
+    } else {
+      // v2 rules: each question needs a ticked box and the answer No.
+      for (const q of RISK_QUESTIONS_V2) {
+        const line = boxes.map((l) => new RegExp(`^-\\s+\\[([ xX])\\]\\s*${esc(q)}\\s*(.*?)\\s*$`, 'i').exec(l)).find(Boolean);
+        if (!line) problems.push(`"${q}" missing`);
+        else if (line[1] === ' ') problems.push(`"${q}" not confirmed: not this lane`);
+        else if (line[2].toLowerCase() !== 'no') problems.push(`"${q}" is "${line[2]}", must be "No" (not this lane)`);
+      }
+      // Any checkbox line whose question is not in the v2 list.
+      for (const l of boxes) {
+        const text = l.replace(/^-\s+\[[ xX]\]\s*/, '');
+        if (!RISK_QUESTIONS_V2.some((q) => text.toLowerCase().startsWith(q.toLowerCase()))) {
+          const asked = /^.*?\?/.exec(text);
+          problems.push(`unknown risk question "${asked ? asked[0] : text}" (v2 questions: ${RISK_QUESTIONS_V2.join(' | ')})`);
+        }
+      }
     }
     if (problems.length) add('risk-answers', false, problems.join('; '));
-    else add('risk-answers', true, 'all four "no"');
+    else add('risk-answers', true, `risk: low (all ${boxes.length ? RISK_QUESTIONS_V2.length : RISK_QUESTIONS.length} No)`);
   }
 
   return results;
