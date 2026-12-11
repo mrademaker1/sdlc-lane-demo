@@ -429,7 +429,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('resize', fitStage);
 fitStage();
-setText(document.getElementById('mode'), mode === 'live' ? 'Live' : 'Replay');
+setText(document.getElementById('mode'), mode === 'live' ? 'Live' : 'Replay: recorded sample, nothing is running');
 setLayout(params.get('layout') === 'qa' ? 'qa' : 'l');
 startSpec();
 if (mode === 'live') startLive();

@@ -1,0 +1,2 @@
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Review the build in /x/project"}]}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"/x/project/a.js"}},{"type":"tool_use","id":"t2","name":"SubagentHandback","input":{"note":"no message key here"}}]}}

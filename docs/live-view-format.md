@@ -42,6 +42,23 @@ Still format `v: 1`. The v1 page ignores them. Each belongs to its own event: it
 - History: the v2 detail pane lists one row per event of the step, for the latest run only, newest first. Each row shows the clock time, the state, the note, the facts and the links.
 - Focus: with nothing pinned, the detail pane shows the step of the last event of the latest run (events sorted by `t`).
 
+## Writers
+Which source writes which step into `live-view/logs/live.jsonl`. Writers copy only the format fields (`v t run spec step actor state model note ref facts links`) and drop personal-looking text. Setup: README, "Live writers".
+
+| Step | Source | started | end |
+|---|---|---|---|
+| 1 Spec | spec watcher (`npm run live`) | none | the file appears: `passed` |
+| 2 QA | spec watcher | when step 1 passes | `QA review: approved`: `passed` |
+| 3 Spec check | watcher runs `scripts/spec-check.mjs` | just before the run | exit 0 `passed`; otherwise `bounced`, failed check names as facts |
+| 4 Builder, 5 Test agent | Claude Code hooks | `SubagentStart`, and `PostToolUse` for a background launch (carries the model) | `SubagentStop`: `passed` |
+| 6 Code checks | `npm run checks:local` | when it begins | all pass: `passed`; otherwise `failed` |
+| 7 Reviewer | Claude Code hooks | as 4 | `Approved`: `passed`; `Changes needed`: `bounced`; otherwise `needs-person` |
+| 8 Staging | `gh api` poller, `checks.yml` runs on pull requests | run start | success: `passed`; otherwise `failed` (with the failed step as a fact) |
+| 9 Production | `gh api` poller, `deploy.yml` runs | run start | same |
+
+- A hook can send a second `started` for the same agent. The page counts that as one try (see the derived loop).
+- `ref` on steps 8 and 9 is the workflow run id. `links` has the run page.
+
 ## Derived loop (no FIX event exists)
 Writers never send a FIX event. The page works it out:
 - `failed` or `bounced` on step 6, 7 or 8 lights that step's edge to the FIX node, and the FIX node. They stay lit for the run.
