@@ -19,7 +19,7 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 2. **QA review.** Change `QA review: pending` to `QA review: approved`. You are playing QA.
 3. **Spec check.** `node scripts/spec-check.mjs` (runs the spec check on every spec in `specs/`; fails with the reason if a part is missing).
 4. **Builder agent.** In Claude Code: ask the `builder` agent to build SPEC-014 on branch `spec-014-due-date`.
-5. **Test agent.** Ask the `test-writer` agent to write tests for SPEC-014.
+5. **Test agent, at the same time as step 4.** Ask the `test-writer` agent to write tests for SPEC-014, in the same request as the builder, so both run in parallel. It works from the spec only, so it doesn't wait for the code.
 6. **Code checks.** Run `npm test` (unit), `npm run lint` and `npm run test:browser` locally. Each needs the npm install from setup; the browser tests need local port binding. If one fails, re-run the builder with the failing output. Stated rule: after 3 tries a person is called.
 7. **Reviewer agent.** Ask the `reviewer` agent to review before opening the PR. Needs `Approved`.
 8. **Commit and push the branch.** Commit `specs/SPEC-014-due-date.md`, the code and the tests together. If `specs/` is missing from the commit, the checks pass having checked nothing. Then open the PR. The checks workflow runs: spec check, lint, unit tests, security scan, browser tests, criteria gate. Target: under ~4 minutes.
@@ -70,6 +70,7 @@ The pipeline beside the human work: a read-only spec pane, a detail pane for eac
 - Nothing blocks a merge on red checks until a branch ruleset requires them. That is not part of 3a.
 - The criteria gate also counts skipped or commented-out tests as "named". It proves the ID is referenced, not that the test ran.
 - The agent session is denied `git push`, but that rule matches command text, not the program. It stops the ordinary form, not every spelling of it.
+- Every test passed, but the due date still reads as part of the title. Tests prove the spec, not that people like it. The fix is a new spec, through the same lane.
 
 ## Agent guardrails
 `.claude/settings.json` is tracked, so anyone can read what the agent session may run.
