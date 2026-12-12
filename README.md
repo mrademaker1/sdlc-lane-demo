@@ -121,7 +121,10 @@ Real events for the v2 live view. One manual start, one spec at a time: `npm run
 - CODEOWNERS marks QA-owned files but cannot force a second reviewer in a one-person repo.
 - "The test agent doesn't read the code" is an instruction, not a lock.
 - The criteria gate checks each criterion is named in a test title. It does not run the tests. CI runs it after the tests pass.
-- Staging is the PR workflow serving the site, not a separate deployed site.
+- Staging is the PR workflow serving the site on a throwaway CI machine, not a separate deployed site.
+- The QA board is the live production site, not a local copy. Before step 9, QA sees the app as it is today. When step 9 passes, the frame reloads once and shows the shipped change. Between step 4 and step 9, QA does not see the builder's work; the reviewer agent and the checks cover that stretch.
+- The version label in the board's upper right is the visible sign of where production is: "v1.0" at baseline, "v1.1" once the due date ships. After a reset it reads "v1.0" again.
+- In the step history (the detail pane), newest is on top.
 - The "3 tries" rule is stated, not coded.
 - Nothing blocks a merge on red checks until a branch ruleset requires them. That is not part of 3a.
 - The criteria gate also counts skipped or commented-out tests as "named". It proves the ID is referenced, not that the test ran.
