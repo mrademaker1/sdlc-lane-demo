@@ -13,7 +13,8 @@
     "serve": "node scripts/serve.mjs",
     "live-view": "node scripts/serve.mjs live-view 4174",
     "live": "node scripts/live.mjs",
-    "checks:local": "node scripts/live-checks.mjs"
+    "checks:local": "node scripts/live-checks.mjs",
+    "demo:reset": "node scripts/demo-reset.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
