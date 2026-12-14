@@ -15,7 +15,9 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 6. Run the pipeline once with a trivial spec (dry run). Time each step.
 
 ## Scenario A: add a due date (live)
-Before step 1, for the live view: a separate terminal runs `npm run live -- specs/SPEC-014-due-date.md`, next to `npm run live-view`. `npm run serve` is no longer needed for the QA view (the QA layout shows the production board). See "Live writers".
+Before step 1, for the live view: a separate terminal runs `npm run live -- specs/SPEC-014-due-date.md`, next to `npm run live-view`.
+
+Note: `npm run serve` is no longer needed for the QA view (the QA layout shows the production board). See "Live writers".
 
 1. **Write the spec.** Copy `demo/SPEC-014-due-date-v2.md` to `specs/SPEC-014-due-date.md`. It is pre-written, in the v2 form (checkbox risk answers, Recovery). Show it.
 2. **QA review.** Change `QA review: pending` to `QA review: approved`. You are playing QA.
@@ -28,7 +30,24 @@ Before step 1, for the live view: a separate terminal runs `npm run live -- spec
 9. **Merge.** Merge only when `gh pr checks` ends with every check green. For environment-dependent tests (fonts, OS, timing), CI is the check, not your local run. The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows, and the version label in the upper right reads "v1.1" (it read "v1.0" before).
 
 ## Reset after a demo
-The tag `demo-baseline` marks the pre-demo state: SPEC-014 unbuilt, no due date on the board, and the version label reads "v1.0" (the demo feature bumps it to "v1.1", so "v1.0" is the visible sign of a reset). After a run, go back to it with one revert PR. No history rewrite, no force-push. About 2-3 minutes (checks ~45 s, deploy ~20 s).
+The newest baseline tag (`demo-baseline` or `demo-baseline-N`, see "Baseline tags") marks the pre-demo state: SPEC-014 unbuilt, no due date on the board, and the version label reads "v1.0" (the demo feature bumps it to "v1.1", so "v1.0" is the visible sign of a reset). After a run, go back to it with one PR. No history rewrite, no force-push. About 2-3 minutes (checks ~45 s, deploy ~20 s).
+
+- Run: `npm run demo:reset`
+- Preview: `npm run demo:reset -- --dry-run` (the `--` passes the flag through npm). Prints every command and runs nothing.
+- What it does:
+  - Pre-flight: clean working tree, a GitHub noreply commit email, `gh auth status` passes, and a baseline tag exists (it uses the newest).
+  - Updates `main`. Guard: local `main` must have no unpushed commits (`git rev-list --count origin/main..main` must print 0). Then it runs `git fetch origin --tags` and picks the newest baseline tag again.
+  - Restores `site`, `specs` and `tests` from the tag on a new `reset-demo-<YYYYMMDD>-<HHMM>` branch (the time stamp is UTC), commits, pushes and opens a PR.
+  - Waits 10 seconds, then watches the checks. It merges only if every check is green. No auto-merge, so no repo setting is needed.
+  - Returns to `main`, pulls and deletes the local branch. A missing local branch at the end is normal (`gh` already removed it) and is skipped.
+  - Ends with the reset check, a note that production deploys from `main` (the live site shows the baseline in about a minute), and the commands for the next demo.
+- Stops at the first failure, except a failed local branch delete, which is a warning. It prints the step, the exact command and what to do next.
+- On red checks, the PR stays open and NOT merged, and nothing is armed. On a failed merge, it may or may not have merged: check with `gh pr view <n>`. Do not re-run `npm run demo:reset` (it would open a second PR). Finish by hand: `gh pr checks <n> --watch --fail-fast` (after a re-run or fix), then `gh pr merge <n> --merge --delete-branch`, then `git switch main` and `git pull --ff-only`.
+- If `site`, `specs` and `tests` already match the tag, it says "Nothing to reset" and stops.
+- It does not copy the demo spec. Copying it would light live step 1 early. On stage, step 1 does the copy.
+
+### Manual reset (fallback)
+The older revert-PR route, if the command fails.
 
 1. Update `main`: `git switch main`, then `git pull --ff-only` (fast-forward only, fails rather than merging). Without this, the demo's merge may be missing locally.
 2. Find the merge commit of the demo PR: `git log --merges -n 5 --oneline` (last 5 merges, one line each). Pick the line ending `…/spec-014-due-date`.
@@ -40,9 +59,10 @@ The tag `demo-baseline` marks the pre-demo state: SPEC-014 unbuilt, no due date 
 8. Return to `main`: `git switch main`, then `git pull --ff-only`.
 9. Start a fresh live run (see "Live writers"). The writer moves the old `live.jsonl` aside by itself.
 
-**Reset check.** `git diff --stat demo-baseline main -- site specs tests` prints nothing when the reset is complete. The command compares the tagged baseline with `main`, limited to the three folders the demo changes. Any output lists files that still differ. It exits 0 either way, so read the output.
+### Reset check and tag
+**Reset check.** `git diff --stat <tag> main -- site specs tests` (`<tag>` is the newest baseline tag) prints nothing when the reset is complete. The command compares the tagged baseline with `main`, limited to the three folders the demo changes. Any output lists files that still differ. It exits 0 either way, so read the output.
 
-**Create the tag (once).** On `main` at a clean baseline: `git tag demo-baseline <commit-sha>` (a lightweight tag at that commit), then `git push origin demo-baseline`. Until the tag exists, the reset check fails with a git error. Re-tagging later means moving a pushed tag, which needs a force-push, so tag only when the baseline is final.
+**Baseline tags.** The script uses the newest `demo-baseline` / `demo-baseline-N` tag (plain `demo-baseline` counts as 1). After any real (non-demo) change to `site/`, `specs/` or `tests/` merges, create the next tag at that merge commit: `git tag demo-baseline-<N> <merge-sha>` (a lightweight tag), then `git push origin demo-baseline-<N>`. Never move a pushed tag. Forgetting the new tag means the next reset undoes that change. With no baseline tag, the script stops with "No demo-baseline tag".
 
 ## Run locally
 - `npm test`: unit tests.
@@ -126,7 +146,7 @@ Real events for the v2 live view. One manual start, one spec at a time: `npm run
 - The version label in the board's upper right is the visible sign of where production is: "v1.0" at baseline, "v1.1" once the due date ships. After a reset it reads "v1.0" again.
 - In the step history (the detail pane), newest is on top.
 - The "3 tries" rule is stated, not coded.
-- Nothing blocks a merge on red checks until a branch ruleset requires them. That is not part of 3a.
+- A branch ruleset requires the `checks` run before a merge to `main`. It has not yet been seen blocking a red run.
 - The criteria gate also counts skipped or commented-out tests as "named". It proves the ID is referenced, not that the test ran.
 - The agent session is denied `git push`, but that rule matches command text, not the program. It stops the ordinary form, not every spelling of it.
 - Every test passed, but the due date still reads as part of the title. Tests prove the spec, not that people like it. The fix is a new spec, through the same lane.
