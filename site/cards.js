@@ -24,22 +24,9 @@ export function updateCard(cards, id, changes) {
   if (!getCard(cards, id)) throw new Error(`No card with id ${id}`);
   const title = (changes.title ?? '').trim();
   if (title === '') throw new Error('Title is required');
-  return cards.map((c) => {
-    if (c.id !== id) return c;
-    const { dueDate: oldDue, ...rest } = c;
-    const next = { ...rest, title, description: (changes.description ?? '').trim() };
-    // dueDate: YYYY-MM-DD. Omitted in changes keeps the old value; empty clears it.
-    const due = 'dueDate' in changes ? (changes.dueDate ?? '').trim() : oldDue;
-    if (due) next.dueDate = due;
-    return next;
-  });
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// Format YYYY-MM-DD as "3 Dec". Pure string parsing, so no time-zone shift.
-export function formatDueDate(dueDate) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate ?? '');
-  if (!match) return '';
-  return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]}`;
+  return cards.map((c) =>
+    c.id === id
+      ? { ...c, title, description: (changes.description ?? '').trim() }
+      : c,
+  );
 }
