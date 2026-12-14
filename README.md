@@ -19,6 +19,8 @@ Before step 1, for the live view: a separate terminal runs `npm run live -- spec
 
 Note: `npm run serve` is no longer needed for the QA view (the QA layout shows the production board). See "Live writers".
 
+You start steps 4, 5 and 7 in Claude Code (builder, test-writer, reviewer) and step 6 in a terminal (`npm run checks:local`, `npm run test:browser`). Steps 1-3 light from the spec watcher; 8 and 9 from the GitHub workflows.
+
 1. **Write the spec.** Copy `demo/SPEC-014-due-date-v2.md` to `specs/SPEC-014-due-date.md`. It is pre-written, in the v2 form (checkbox risk answers, Recovery). Show it.
 2. **QA review.** Change `QA review: pending` to `QA review: approved`. You are playing QA.
 3. **Spec check.** Runs by itself when step 2 passes (the live writer's terminal runs `node scripts/spec-check.mjs` on the spec). To run it by hand: `node scripts/spec-check.mjs` (every spec in `specs/`; fails with the reason if a part is missing).
