@@ -98,11 +98,15 @@ Then print the human steps, each with its explanation. Fill in the branch and th
 Format: put each command alone in its own fenced code block, so the person gets a one-click Copy button. Put the explanation in plain text above the block. Never give a command only as inline code. The list below shows the content, not the layout:
 1. `git add <spec> <each changed file under site/ and tests/, by name>`: stages only the named files.
 2. `git commit -m "<spec title line without the leading #>"`: one commit with the spec, code and tests.
-3. `git push -u origin <branch>`: sends the branch to GitHub; `-u` links it for later pulls and pushes.
-4. `gh pr create --base main --fill`: opens the PR against `main`; `--fill` takes the title and body from the commit.
-5. `gh pr checks <n> --watch --fail-fast`: watches the CI checks, including the browser tests (lane step 8); `--fail-fast` stops at the first failure. Merge only when every check is green.
-6. `gh pr merge <n> --merge --delete-branch`: merges with a merge commit (this deploys, lane step 9) and deletes the branch.
-7. `git switch main`: back to `main`.
-8. `git pull --ff-only`: updates `main`; fails rather than creating a merge.
+3. `npm run ship`: pushes the branch, opens the PR (or reuses the open one), watches the CI checks including the browser tests (lane step 8), and merges only when every check is green (this deploys, lane step 9). Then it returns to `main`, pulls and deletes the branch. It prints each git and gh command that changes anything before it runs it.
+   - Optional preview, its own fenced block under step 3: `npm run ship -- --dry-run`: prints every command and runs nothing.
+
+Then print a heading "If `npm run ship` refuses or stops", with this line under it: "Read its FAILED line and the next step it prints first. Use these by hand only if you still need them; they replace step 3." Then these commands, in the same format, lettered a to f so they are not confused with steps 1 to 3:
+a. `git push -u origin <branch>`: sends the branch to GitHub; `-u` links it for later pulls and pushes.
+b. `gh pr create --base main --fill`: opens the PR against `main`; `--fill` takes the title and body from the commit.
+c. `gh pr checks <n> --watch --fail-fast`: watches the CI checks, including the browser tests (lane step 8); `--fail-fast` stops at the first failure. Merge only when every check is green.
+d. `gh pr merge <n> --merge --delete-branch`: merges with a merge commit (this deploys, lane step 9) and deletes the branch.
+e. `git switch main`: back to `main`.
+f. `git pull --ff-only`: updates `main`; fails rather than creating a merge.
 
 Then stop. Do not run any of them.
