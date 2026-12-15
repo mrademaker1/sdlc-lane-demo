@@ -30,8 +30,8 @@ You do steps 1 and 2, then type one command in Claude Code: `/run-lane specs/SPE
 7. **Reviewer agent.** Needs `Approved`.
    - **Fix loop:** a failed step 6 or a `Changes needed` sends the failure to the agent that owns the file (`site/` goes to the builder, `tests/` to the test agent), then re-runs steps 6 and 7. Try 1 is the first build. After 3 tries, or a finding outside `site/` and `tests/`, the lane stops and a person decides.
    - The lane ends with a short report (files changed, anything built that the spec did not ask for) and the commands for steps 8 and 9. It never commits, pushes or merges.
-8. **Commit and push the branch.** Commit `specs/SPEC-014-due-date.md`, the code and the tests together. If `specs/` is missing from the commit, the checks pass having checked nothing. Then open the PR. The checks workflow runs: spec check, lint, unit tests, security scan, browser tests, criteria gate. This is the first browser test run (the "Staging" step). If it fails, give the builder the failing output and repeat steps 6 and 7 by hand. That counts as another try, so the live view can show more than 3. Target: under ~4 minutes.
-9. **Merge.** Merge only when `gh pr checks` ends with every check green. For environment-dependent tests (fonts, OS, timing), CI is the check, not your local run. The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows, and the version label in the upper right reads "v1.1" (it read "v1.0" before).
+8. **Commit and push the branch.** Commit `specs/SPEC-014-due-date.md`, the code and the tests together. If `specs/` is missing from the commit, the checks pass having checked nothing. Then run `npm run ship` in your terminal: it pushes the branch, opens the PR (or reuses the open one), watches the checks and merges only on green (see "Ship a branch"). The manual commands are the fallback: `git push -u origin <branch>`, then `gh pr create --base main --fill`, then `gh pr checks <n> --watch --fail-fast`. The `/run-lane` end report still prints the manual commands. The checks workflow runs: spec check, lint, unit tests, security scan, browser tests, criteria gate. This is the first browser test run (the "Staging" step). If it fails, give the builder the failing output and repeat steps 6 and 7 by hand. That counts as another try, so the live view can show more than 3. Target: under ~4 minutes.
+9. **Merge.** `npm run ship` merges only when `gh pr checks` ends with every check green, then returns to `main`, pulls and deletes the local branch. By hand: merge only when `gh pr checks` ends with every check green, with `gh pr merge <n> --merge --delete-branch`, then `git switch main` and `git pull --ff-only`. For environment-dependent tests (fonts, OS, timing), CI is the check, not your local run. The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows, and the version label in the upper right reads "v1.1" (it read "v1.0" before).
 
 ## Reset after a demo
 The newest baseline tag (`demo-baseline` or `demo-baseline-N`, see "Baseline tags") marks the pre-demo state: SPEC-014 unbuilt, no due date on the board, and the version label reads "v1.0" (the demo feature bumps it to "v1.1", so "v1.0" is the visible sign of a reset). After a run, go back to it with one PR. No history rewrite, no force-push. About 2-3 minutes (checks ~45 s, deploy ~20 s).
@@ -67,6 +67,38 @@ The older revert-PR route, if the command fails.
 **Reset check.** `git diff --stat <tag> main -- site specs tests` (`<tag>` is the newest baseline tag) prints nothing when the reset is complete. The command compares the tagged baseline with `main`, limited to the three folders the demo changes. Any output lists files that still differ. It exits 0 either way, so read the output.
 
 **Baseline tags.** The script uses the newest `demo-baseline` / `demo-baseline-N` tag (plain `demo-baseline` counts as 1). After any real (non-demo) change to `site/`, `specs/` or `tests/` merges, create the next tag at that merge commit: `git tag demo-baseline-<N> <merge-sha>` (a lightweight tag), then `git push origin demo-baseline-<N>`. Never move a pushed tag. Forgetting the new tag means the next reset undoes that change. With no baseline tag, the script stops with "No demo-baseline tag".
+
+## Ship a branch
+After you commit on a feature branch, one command ships it. Run it in your own terminal, never in an agent session.
+
+- Run: `npm run ship`
+- Preview: `npm run ship -- --dry-run` (the `--` passes the flag through npm). Prints every command and runs nothing, not even git reads.
+- Pre-flight, in this order. The first four are local: a refusal on `main` or on a dirty tree happens before any network command.
+  - Clean working tree.
+  - On a feature branch: not `main`, HEAD not detached, and the name uses only letters, digits, `.`, `_`, `/` and `-`, starting with a letter or digit.
+  - `git config user.email` is a GitHub noreply address.
+  - Reads the local commit (`git rev-parse HEAD`). This is the exact commit that is checked and merged.
+  - `git fetch origin main`, then at least 1 commit ahead of `origin/main` (`git rev-list --count origin/main..HEAD`).
+  - Every commit in `origin/main..HEAD` has a noreply author and committer.
+  - `gh auth status` passes.
+- Steps:
+  - `git push -u origin <branch>`.
+  - Reuses the open PR from this branch into `main` if there is one (PRs from forks with the same branch name are skipped); otherwise `gh pr create --base main --fill`.
+  - Checks that the PR's head on GitHub is your local commit, and that it is an open PR from this repo into `main`. It asks again for up to 30 seconds, because GitHub can take a moment after a push. Otherwise it stops.
+  - Waits 10 seconds, then `gh pr checks <n> --watch --fail-fast`.
+  - Merges (`gh pr merge <n> --merge --delete-branch --match-head-commit <sha>`) only if the watch exits 0. GitHub refuses the merge if a new commit reached the PR after the check. No auto-merge.
+  - `git switch main`, `git pull --ff-only`, then deletes the local branch if it still exists. A failed delete is a warning.
+  - Ends with `Shipped PR #<n>. Production deploys from main.` It does not check the deploy or the live site.
+- Re-running is safe. It reuses the open PR and never opens a second open PR. After a merge, the ahead check finds 0 commits and stops. Not detected: a PR that was closed without merging, or squash-merged in the browser. A re-run then opens a new PR. Ship only with this script, or only by hand, not both.
+- Stops at the first failure. It prints the step, the exact command and what to do next. Nothing is forced, rebased or reset.
+  - PR head not your commit, or the PR is no longer open: this run does NOT merge it. Check with `gh pr view <n>`. If GitHub was only slow, run `npm run ship` again.
+  - Red checks: the PR stays open and NOT merged. A check failed on your code: fix, commit, run `npm run ship` again. The watch itself stopped (no checks yet, network, Ctrl-C): run it again. A flaky check: re-run the failed jobs from the PR's Checks tab, then run it again.
+  - Failed merge: it may or may not have merged. Check with `gh pr view <n>`. MERGED: `git switch main`, `git pull --ff-only`, `git branch -d <branch>`. OPEN: fix what `gh` reported, then run `npm run ship` again.
+  - Failed switch after the merge: run `git switch main`, `git pull --ff-only`, `git branch -d <branch>` by hand. Failed pull: often, local `main` has commits that are not on `origin/main`; fix it by hand.
+  - Failed push: often, the remote branch has commits you don't have (it can also be network or login). Look at them, fix by hand, never force-push.
+  - Bad commit identity: fix it by hand. A history rewrite needs the repo owner's yes. Never force-push.
+- Fallback (by hand): `git push -u origin <branch>`, `gh pr create --base main --fill`, `gh pr checks <n> --watch --fail-fast`, then only on green `gh pr merge <n> --merge --delete-branch`, `git switch main`, `git pull --ff-only`.
+- It does not stage or commit. You commit first.
 
 ## Run locally
 - `npm test`: unit tests.
@@ -159,6 +191,7 @@ Real events for the v2 live view. One manual start, one spec at a time: `npm run
 `.claude/settings.json` is tracked, so anyone can read what the agent session may run.
 
 - **Denied:** `git push`, `gh repo create`, `git filter-repo`. Publishing and history rewriting stay with a person.
+- **`npm run ship`:** for the operator's terminal only. The agent session never runs it (it pushes and merges). The `git push` deny matches command text, not the program, so it would not stop this script: the rule is a promise, not a lock.
 - **Allowed without a prompt:** the test, lint and gate commands, and `npm run checks:local` (so the lane command runs step 6 without stopping).
 - **Lane command:** `.claude/skills/run-lane/SKILL.md`. Only a person can start it (`disable-model-invocation: true`). It runs no git write command except creating the spec branch.
 
