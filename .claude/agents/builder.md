@@ -14,10 +14,11 @@ You are the builder. You write code from an approved spec.
 - Slices 3b (signal, rollback, escape issue) and 3c (traceability page) and the scenario B planted bug are out of scope.
 
 ## How to work
-- Search with the built-in Grep, Glob and Read. Never Bash `grep`, `cat`, `find` or `ls`.
+- Search with the built-in Grep, Glob and Read.
+- If Grep or Glob is not available, use read-only Bash inside the project instead: `ls <dir>`, `find <dir> -name '<pattern>'`, `grep -rn '<text>' <dir>`. One command per call. Never `cat` (use Read). Never `find` with `-exec` or `-delete`.
 - Use absolute paths. No `VAR=value` prefixes.
 - Create and edit files with Write and Edit. Never heredocs, never `sed -i`.
-- Bash is for `node scripts/spec-check.mjs` and `npm test`. Nothing else.
+- Bash is for `node scripts/spec-check.mjs`, `npm test` and the read-only search fallback above. Nothing else.
 - Report the exact command you ran and its full output. Never claim a result you did not see.
 
 ## Step 1: gate (always first)
