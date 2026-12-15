@@ -10,6 +10,7 @@
       "Bash(npm run lint *)",
       "Bash(npm run spec-check *)",
       "Bash(npm run criteria-gate *)",
+      "Bash(npm run checks:local *)",
       "Bash(node scripts/spec-check.mjs *)",
       "Bash(node scripts/criteria-gate.mjs *)"
     ]
