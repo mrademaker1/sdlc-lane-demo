@@ -74,7 +74,7 @@ After you commit on a feature branch, one command ships it. Run it in your own t
 - Run: `npm run ship`
 - Preview: `npm run ship -- --dry-run` (the `--` passes the flag through npm). Prints every command and runs nothing, not even git reads.
 - Pre-flight, in this order. The first four are local: a refusal on `main` or on a dirty tree happens before any network command.
-  - Clean working tree.
+  - Clean working tree (on refusal, lists the changed files).
   - On a feature branch: not `main`, HEAD not detached, and the name uses only letters, digits, `.`, `_`, `/` and `-`, starting with a letter or digit.
   - `git config user.email` is a GitHub noreply address.
   - Reads the local commit (`git rev-parse HEAD`). This is the exact commit that is checked and merged.
@@ -192,6 +192,7 @@ Real events for the v2 live view. One manual start, one spec at a time: `npm run
 
 - **Denied:** `git push`, `gh repo create`, `git filter-repo`. Publishing and history rewriting stay with a person.
 - **`npm run ship`:** for the operator's terminal only. The agent session never runs it (it pushes and merges). The `git push` deny matches command text, not the program, so it would not stop this script: the rule is a promise, not a lock.
+- **`npm run gh:read <path> [key=value ...]`:** read-only GitHub API calls for this repo only. GET, no token, host and repo fixed (repo from `origin`), redirects refused, only these paths: `pulls`, `pulls/<n>`, `commits/<sha>/check-runs`, `actions/runs`, `actions/runs/<id>`, `actions/runs/<id>/jobs`; query keys: `state`, `head`, `base`, `branch`, `event`, `status`, `head_sha`, `filter`, `per_page`. Example: `npm run gh:read actions/runs branch=main per_page=1`. An agent session may be allowed the direct form `node --use-env-proxy scripts/gh-read.mjs *` in a personal `.claude/settings.local.json`; not the `npm run` form, because npm reads flags such as `--node-options` itself. `--use-env-proxy` makes Node's `fetch` use `HTTPS_PROXY` when it is set. Unauthenticated limit: 60 requests per hour.
 - **Allowed without a prompt:** the test, lint and gate commands, and `npm run checks:local` (so the lane command runs step 6 without stopping).
 - **Lane command:** `.claude/skills/run-lane/SKILL.md`. Only a person can start it (`disable-model-invocation: true`). It runs no git write command except creating the spec branch.
 

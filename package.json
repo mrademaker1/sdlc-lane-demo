@@ -15,7 +15,8 @@
     "live": "node scripts/live.mjs",
     "checks:local": "node scripts/live-checks.mjs",
     "demo:reset": "node scripts/demo-reset.mjs",
-    "ship": "node scripts/ship.mjs"
+    "ship": "node scripts/ship.mjs",
+    "gh:read": "node --use-env-proxy scripts/gh-read.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
