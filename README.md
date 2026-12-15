@@ -19,16 +19,18 @@ Before step 1, for the live view: a separate terminal runs `npm run live -- spec
 
 Note: `npm run serve` is no longer needed for the QA view (the QA layout shows the production board). See "Live writers".
 
-You start steps 4, 5 and 7 in Claude Code (builder, test-writer, reviewer) and step 6 in a terminal (`npm run checks:local`, `npm run test:browser`). Steps 1-3 light from the spec watcher; 8 and 9 from the GitHub workflows.
+You do steps 1 and 2, then type one command in Claude Code: `/run-lane specs/SPEC-014-due-date.md`. It runs steps 3 to 7 and the fix loop, then stops before the commit. You do steps 8 and 9. Steps 1-3 light from the spec watcher, 4-7 from the agents and `npm run checks:local`, 8 and 9 from the GitHub workflows.
 
 1. **Write the spec.** Copy `demo/SPEC-014-due-date-v2.md` to `specs/SPEC-014-due-date.md`. It is pre-written, in the v2 form (checkbox risk answers, Recovery). Show it.
 2. **QA review.** Change `QA review: pending` to `QA review: approved`. You are playing QA.
-3. **Spec check.** Runs by itself when step 2 passes (the live writer's terminal runs `node scripts/spec-check.mjs` on the spec). To run it by hand: `node scripts/spec-check.mjs` (every spec in `specs/`; fails with the reason if a part is missing).
-4. **Builder agent.** In Claude Code: ask the `builder` agent to build SPEC-014 on branch `spec-014-due-date`.
-5. **Test agent, at the same time as step 4.** Ask the `test-writer` agent to write tests for SPEC-014, in the same request as the builder, so both run in parallel. It works from the spec only, so it doesn't wait for the code.
-6. **Code checks.** Run `npm run checks:local` (lint, unit tests, audit, criteria gate; it runs all four and lights step 6). Run `npm run test:browser` separately in your own terminal, as before. Each needs the npm install from setup; the browser tests need local port binding. If one fails, re-run the builder with the failing output. Stated rule: after 3 tries a person is called.
-7. **Reviewer agent.** Ask the `reviewer` agent to review before opening the PR. Needs `Approved`.
-8. **Commit and push the branch.** Commit `specs/SPEC-014-due-date.md`, the code and the tests together. If `specs/` is missing from the commit, the checks pass having checked nothing. Then open the PR. The checks workflow runs: spec check, lint, unit tests, security scan, browser tests, criteria gate. Target: under ~4 minutes.
+3. **Start the lane.** Switch Claude Code to accept-edits mode first, so the agents' file edits don't stop for approval. Then type `/run-lane specs/SPEC-014-due-date.md`. It refuses if the spec is not `QA review: approved`, or if anything other than the spec file has changed. It creates the branch `spec-014-due-date` from `main`, then runs the spec check and steps 4 to 7 without you. Its `git status`, `git branch` and `git switch -c` calls run without a prompt only if your own `.claude/settings.local.json` allows them; otherwise approve them when asked. The live writer's terminal also runs the spec check when step 2 passes, which lights step 3. To run the check by hand: `node scripts/spec-check.mjs` (every spec in `specs/`; fails with the reason if a part is missing).
+4. **Builder agent.** Builds the spec in `site/`.
+5. **Test agent, at the same time as step 4.** The lane starts both agents together. The test agent works from the spec only, so it doesn't wait for the code.
+6. **Code checks.** The lane runs `npm run checks:local` (lint, unit tests, audit, criteria gate). Browser tests are not part of step 6. They run on CI at step 8.
+7. **Reviewer agent.** Needs `Approved`.
+   - **Fix loop:** a failed step 6 or a `Changes needed` sends the failure to the agent that owns the file (`site/` goes to the builder, `tests/` to the test agent), then re-runs steps 6 and 7. Try 1 is the first build. After 3 tries, or a finding outside `site/` and `tests/`, the lane stops and a person decides.
+   - The lane ends with a short report (files changed, anything built that the spec did not ask for) and the commands for steps 8 and 9. It never commits, pushes or merges.
+8. **Commit and push the branch.** Commit `specs/SPEC-014-due-date.md`, the code and the tests together. If `specs/` is missing from the commit, the checks pass having checked nothing. Then open the PR. The checks workflow runs: spec check, lint, unit tests, security scan, browser tests, criteria gate. This is the first browser test run (the "Staging" step). If it fails, give the builder the failing output and repeat steps 6 and 7 by hand. That counts as another try, so the live view can show more than 3. Target: under ~4 minutes.
 9. **Merge.** Merge only when `gh pr checks` ends with every check green. For environment-dependent tests (fonts, OS, timing), CI is the check, not your local run. The deploy workflow publishes `site/` to Pages. Open the live site. The due date shows, and the version label in the upper right reads "v1.1" (it read "v1.0" before).
 
 ## Reset after a demo
@@ -147,7 +149,7 @@ Real events for the v2 live view. One manual start, one spec at a time: `npm run
 - The QA board is the live production site, not a local copy. Before step 9, QA sees the app as it is today. When step 9 passes, the frame reloads once and shows the shipped change. Between step 4 and step 9, QA does not see the builder's work; the reviewer agent and the checks cover that stretch.
 - The version label in the board's upper right is the visible sign of where production is: "v1.0" at baseline, "v1.1" once the due date ships. After a reset it reads "v1.0" again.
 - In the step history (the detail pane), newest is on top.
-- The "3 tries" rule is stated, not coded.
+- The lane command is written instructions that the model follows, not code. That includes the 3-try cap and which agent gets a fix. A person starts it and a person commits. The live view counts tries from builder restarts only, so a fix that goes only to the test agent does not move its "try N of 3".
 - A branch ruleset requires the `checks` run before a merge to `main`. It has not yet been seen blocking a red run.
 - The criteria gate also counts skipped or commented-out tests as "named". It proves the ID is referenced, not that the test ran.
 - The agent session is denied `git push`, but that rule matches command text, not the program. It stops the ordinary form, not every spelling of it.
@@ -157,7 +159,8 @@ Real events for the v2 live view. One manual start, one spec at a time: `npm run
 `.claude/settings.json` is tracked, so anyone can read what the agent session may run.
 
 - **Denied:** `git push`, `gh repo create`, `git filter-repo`. Publishing and history rewriting stay with a person.
-- **Allowed without a prompt:** the test, lint and gate commands.
+- **Allowed without a prompt:** the test, lint and gate commands, and `npm run checks:local` (so the lane command runs step 6 without stopping).
+- **Lane command:** `.claude/skills/run-lane/SKILL.md`. Only a person can start it (`disable-model-invocation: true`). It runs no git write command except creating the spec branch.
 
 Deny rules match the command text the agent writes. They catch the usual form and
 not every variant, so treat them as a seatbelt rather than a boundary. If you later
