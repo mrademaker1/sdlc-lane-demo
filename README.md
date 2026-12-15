@@ -17,6 +17,8 @@ A working demo of a low-risk SDLC lane. An approved spec goes through three agen
 ## Scenario A: add a due date (live)
 Before step 1, for the live view: a separate terminal runs `npm run live -- specs/SPEC-014-due-date.md`, next to `npm run live-view`.
 
+CI warm-up, about 10 minutes before a stage run: on GitHub, open Actions, then the `checks` workflow, then its newest run, and choose "Re-run all jobs". If it takes over ~4 minutes (usually "Install Chromium", which downloads the browser each run), CI is slow that day: allow extra time at step 8, or say so on stage.
+
 Note: `npm run serve` is no longer needed for the QA view (the QA layout shows the production board). See "Live writers".
 
 You do steps 1 and 2, then type one command in Claude Code: `/run-lane specs/SPEC-014-due-date.md`. It runs steps 3 to 7 and the fix loop, then stops before the commit. You do steps 8 and 9. Steps 1-3 light from the spec watcher, 4-7 from the agents and `npm run checks:local`, 8 and 9 from the GitHub workflows.
