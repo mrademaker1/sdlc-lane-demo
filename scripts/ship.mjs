@@ -126,6 +126,11 @@ const [pfTree, pfBranch, pfEmail] = preflightLocal();
 
 const tree = runCapture(pfTree);
 if (tree.status !== 0 || tree.stdout.trim() !== '') {
+  // Show what is dirty so the operator sees it without running git status.
+  if (tree.status === 0) {
+    console.error('\nUncommitted changes (git status --porcelain):');
+    for (const line of tree.stdout.split('\n')) if (line.trim() !== '') console.error(`  ${line}`);
+  }
   fail('clean tree', formatCommand(pfTree),
     'nothing was changed. Commit or discard your changes yourself, then run again.', tree.error);
 }

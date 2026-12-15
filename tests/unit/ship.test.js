@@ -440,6 +440,22 @@ test('runner with an uncommitted file exits 1 at step "clean tree", before any n
   });
 });
 
+// Proves: the clean-tree refusal lists the dirty files (git status --porcelain lines), still stops at "clean tree", never fetches.
+test('runner clean-tree refusal lists the uncommitted files', () => {
+  withRepo((dir) => {
+    assert.equal(git(dir, ['switch', '-q', '-c', BRANCH]).code, 0);
+    writeFileSync(join(dir, 'dirty.txt'), 'uncommitted\n');
+    const r = runner([], dir);
+    assert.equal(r.code, 1, r.out);
+    assert.ok(r.out.includes('Uncommitted changes'), r.out);
+    assert.ok(r.out.includes('?? dirty.txt'), r.out);
+    // out = stdout + stderr, so absent from stdout means the listing went to stderr.
+    assert.ok(!r.stdout.includes('?? dirty.txt'), 'the listing must go to stderr');
+    assert.ok(r.out.includes('FAILED at step "clean tree"'), r.out);
+    assert.ok(!r.out.includes('$ git fetch'), 'reached the network');
+  });
+});
+
 // Proves: the dirty-tree refusal also applies on main (clean tree is checked first).
 test('runner on main with an uncommitted file exits 1 at step "clean tree"', () => {
   withRepo((dir) => {
