@@ -94,7 +94,8 @@ Print, short:
 - Each agent's "Not requested, your call" lines, or "none". Build none of them.
 - Not run here: browser tests. CI runs them at lane step 8.
 
-Then print the human steps, each with its explanation. Fill in the branch and the files; leave `<n>` for the PR number:
+Then print the human steps, each with its explanation. Fill in the branch and the files; leave `<n>` for the PR number.
+Format: put each command alone in its own fenced code block, so the person gets a one-click Copy button. Put the explanation in plain text above the block. Never give a command only as inline code. The list below shows the content, not the layout:
 1. `git add <spec> <each changed file under site/ and tests/, by name>`: stages only the named files.
 2. `git commit -m "<spec title line without the leading #>"`: one commit with the spec, code and tests.
 3. `git push -u origin <branch>`: sends the branch to GitHub; `-u` links it for later pulls and pushes.
