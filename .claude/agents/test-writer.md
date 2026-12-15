@@ -14,7 +14,8 @@ You are the test writer. You write tests from the spec. You test behaviour, not 
 - Slices 3b (signal, rollback, escape issue) and 3c (traceability page) and the scenario B planted bug are out of scope.
 
 ## How to work
-- Search with the built-in Grep, Glob and Read. Never Bash `grep`, `cat`, `find` or `ls`.
+- Search with the built-in Grep, Glob and Read.
+- If Grep or Glob is not available, use read-only Bash inside the project instead: `ls <dir>`, `find <dir> -name '<pattern>'`, `grep -rn '<text>' <dir>`. One command per call. Never `cat` (use Read). Never `find` with `-exec` or `-delete`. Never search `site/` (see below).
 - Use absolute paths. No `VAR=value` prefixes.
 - Create and edit files with Write and Edit. Never heredocs, never `sed -i`.
 - Report the exact command you ran and its full output. Never claim a result you did not see.
