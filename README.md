@@ -43,6 +43,7 @@ The newest baseline tag (`demo-baseline` or `demo-baseline-N`, see "Baseline tag
 - What it does:
   - Pre-flight: clean working tree, a GitHub noreply commit email, `gh auth status` passes, and a baseline tag exists (it uses the newest).
   - Updates `main`. Guard: local `main` must have no unpushed commits (`git rev-list --count origin/main..main` must print 0). Then it runs `git fetch origin --tags` and picks the newest baseline tag again.
+  - Real-work guard: before it changes anything, it lists the merges on `main` since the tag. Merges from `spec-*` (demo runs) and `reset-demo-*` (resets) branches are allowed. Any other merge or commit that changed `site`, `specs` or `tests` stops it with FAILED at step "guard", and nothing is changed. It prints the next step: the two tag commands if the board was at the baseline when that change merged, or the manual reset if demo and real work are mixed. There is no override. Limit: it cannot tell a real feature built through `/run-lane` (also a `spec-*` branch) from a demo run, so tag right after such a merge.
   - Restores `site`, `specs` and `tests` from the tag on a new `reset-demo-<YYYYMMDD>-<HHMM>` branch (the time stamp is UTC), commits, pushes and opens a PR.
   - Waits 10 seconds, then watches the checks. It merges only if every check is green. No auto-merge, so no repo setting is needed.
   - Returns to `main`, pulls and deletes the local branch. A missing local branch at the end is normal (`gh` already removed it) and is skipped.
@@ -57,9 +58,9 @@ The older revert-PR route, if the command fails.
 
 1. Update `main`: `git switch main`, then `git pull --ff-only` (fast-forward only, fails rather than merging). Without this, the demo's merge may be missing locally.
 2. Find the merge commit of the demo PR: `git log --merges -n 5 --oneline` (last 5 merges, one line each). Pick the line ending `…/spec-014-due-date`.
-3. Branch from `main`: `git switch -c reset-demo main` (`main` as the last argument is the start point).
+3. Branch from `main`: `git switch -c reset-demo-manual main` (`main` as the last argument is the start point).
 4. Undo the merge: `git revert -m 1 --no-edit <merge-sha>` (`-m 1` keeps the `main` side, so the whole PR is undone as one commit; `--no-edit` keeps git's default message instead of opening an editor).
-5. Push and open the PR: `git push -u origin reset-demo`, then `gh pr create --base main --fill`.
+5. Push and open the PR: `git push -u origin reset-demo-manual` (the guard counts `reset-demo-*` branches as resets), then `gh pr create --base main --fill`.
 6. Watch the checks: `gh pr checks <n> --watch --fail-fast` (stops at the first failure).
 7. Merge only when step 6 ended with every check green: `gh pr merge <n> --merge --delete-branch`. The merge deploys the baseline.
 8. Return to `main`: `git switch main`, then `git pull --ff-only`.
@@ -68,7 +69,7 @@ The older revert-PR route, if the command fails.
 ### Reset check and tag
 **Reset check.** `git diff --stat <tag> main -- site specs tests` (`<tag>` is the newest baseline tag) prints nothing when the reset is complete. The command compares the tagged baseline with `main`, limited to the three folders the demo changes. Any output lists files that still differ. It exits 0 either way, so read the output.
 
-**Baseline tags.** The script uses the newest `demo-baseline` / `demo-baseline-N` tag (plain `demo-baseline` counts as 1). After any real (non-demo) change to `site/`, `specs/` or `tests/` merges, create the next tag at that merge commit: `git tag demo-baseline-<N> <merge-sha>` (a lightweight tag), then `git push origin demo-baseline-<N>`. Never move a pushed tag. Forgetting the new tag means the next reset undoes that change. With no baseline tag, the script stops with "No demo-baseline tag".
+**Baseline tags.** The script uses the newest `demo-baseline` / `demo-baseline-N` tag (plain `demo-baseline` counts as 1). After any real (non-demo) change to `site/`, `specs/` or `tests/` merges, create the next tag at that merge commit: `git tag demo-baseline-<N> <merge-sha>` (a lightweight tag), then `git push origin demo-baseline-<N>`. Never move a pushed tag. `npm run demo:reset` refuses until that tag exists (see the real-work guard above), except for a real `spec-*` merge, which it cannot tell from a demo run: forgetting that tag means the next reset undoes it. With no baseline tag, the script stops with "No demo-baseline tag".
 
 ## Ship a branch
 After you commit on a feature branch, one command ships it. Run it in your own terminal, never in an agent session.

@@ -78,6 +78,92 @@ export function skipCheck(tag) {
   return { name: 'skip check', cmd: 'git', args: ['diff', '--quiet', tag, 'HEAD', '--', ...PATHS] };
 }
 
+// Real-work guard. List the merges on main since the tag, oldest first, first parent only.
+// Each line is: <sha> TAB <parent shas, space-separated> TAB <subject>.
+export function guardLog(tag) {
+  return {
+    name: 'guard',
+    cmd: 'git',
+    args: ['log', '--first-parent', '--reverse', '--format=%H%x09%P%x09%s', tag + '..HEAD'],
+  };
+}
+
+// Parse the guardLog output into [{ sha, parents, subject }], in input order. Blank lines are
+// skipped. Everything after the second tab is the subject (it may hold tabs itself).
+export function parseGuardLog(stdout) {
+  const entries = [];
+  for (const line of String(stdout).split('\n')) {
+    if (line.trim() === '') continue;
+    const first = line.indexOf('\t');
+    const second = first === -1 ? -1 : line.indexOf('\t', first + 1);
+    if (second === -1) continue;
+    const parents = line.slice(first + 1, second).split(' ').filter(Boolean);
+    entries.push({ sha: line.slice(0, first), parents, subject: line.slice(second + 1) });
+  }
+  return entries;
+}
+
+// { pr, branch } from "Merge pull request #<n> from <owner>/<branch>", else null.
+// The owner has no "/" or whitespace. The branch is everything after the first "/", no whitespace.
+export function parseMergeSubject(subject) {
+  const match = /^Merge pull request #(\d+) from ([^/\s]+)\/(\S+)$/.exec(String(subject));
+  return match ? { pr: Number(match[1]), branch: match[3] } : null;
+}
+
+// True only for a two-parent merge of a spec-* (demo run) or reset-demo-* (reset) branch.
+export function isDemoMerge(entry) {
+  if (entry.parents.length !== 2) return false;
+  const parsed = parseMergeSubject(entry.subject);
+  return parsed !== null && (/^spec-/.test(parsed.branch) || /^reset-demo-/.test(parsed.branch));
+}
+
+// Exit 0: the merge did not touch the three folders. 1: it did. Anything else: git error.
+export function guardTouches(sha) {
+  return {
+    name: 'guard touches',
+    cmd: 'git',
+    args: ['diff', '--quiet', sha + '^1', sha, '--', ...PATHS],
+  };
+}
+
+// The entries that are real work: not a demo merge, and touched the folders. Fails closed:
+// direct commits and unparseable subjects that touched the folders count. Input order kept.
+export function guardProblems(entries) {
+  return entries.filter((entry) => !isDemoMerge(entry) && entry.touched === true);
+}
+
+// The next baseline tag name: demo-baseline -> demo-baseline-2, demo-baseline-N -> -(N+1).
+export function nextTagName(tag) {
+  const match = TAG_PATTERN.exec(tag);
+  if (!match) throw new Error(`Not a baseline tag name: ${tag}`);
+  const num = match[1] === undefined ? 1 : Number(match[1]);
+  return `demo-baseline-${num + 1}`;
+}
+
+// What to do about the problems. Walk the entries in order, tracking whether demo work is live
+// (a spec-* merge turns it on, a reset-demo-* merge turns it off). A problem reached while demo
+// work is live means mixed history: manual revert only. Otherwise tag the newest problem.
+export function guardAdvice(entries, problems, tag) {
+  const problemShas = new Set(problems.map((p) => p.sha));
+  let demoLive = false;
+  for (const entry of entries) {
+    if (isDemoMerge(entry)) {
+      const kind = parseMergeSubject(entry.subject).branch;
+      demoLive = kind.startsWith('spec-');
+    } else if (demoLive && problemShas.has(entry.sha)) {
+      return { kind: 'manual' };
+    }
+  }
+  const next = nextTagName(tag);
+  const newest = problems[problems.length - 1];
+  return {
+    kind: 'tag',
+    tag: next,
+    sha: newest.sha,
+    commands: ['git tag ' + next + ' ' + newest.sha, 'git push origin ' + next],
+  };
+}
+
 // The last step: any output means files still differ from the tag.
 export function resetCheck(tag) {
   return {

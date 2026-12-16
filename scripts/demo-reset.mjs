@@ -1,5 +1,6 @@
 // demo-reset.mjs: npm run demo:reset. Takes main and production back to the newest baseline tag
 // with one PR (restore site, specs, tests; watch the checks; merge only when they are green).
+// A real-work guard refuses first if a non-demo change to those folders merged since the tag.
 // `--dry-run` prints every command and runs nothing. No shell, no force, no history rewrite.
 // Node built-ins only.
 
@@ -15,6 +16,13 @@ import {
   branchExists,
   shouldMerge,
   skipCheck,
+  guardLog,
+  parseGuardLog,
+  parseMergeSubject,
+  isDemoMerge,
+  guardTouches,
+  guardProblems,
+  guardAdvice,
   resetCheck,
   steps,
   prNumberFromUrl,
@@ -106,6 +114,8 @@ if (opts.dryRun) {
       console.log(`  [${fetch.name}] ${formatCommand(fetch)}   (then the newest tag is picked again)`);
       const skip = skipCheck('<tag>');
       console.log(`  [${skip.name}] ${formatCommand(skip)}   (exit 0: print "Nothing to reset" and stop)`);
+      const guard = guardLog('<tag>');
+      console.log(`  [${guard.name}] ${formatCommand(guard)}   (a merge since the tag from a branch other than spec-* or reset-demo-* that changed site, specs or tests stops the run; nothing is changed)`);
     }
     if (step.name === 'pr create') console.log('  (the PR number is read from the output)');
     if (step.name === 'watch checks') console.log('  (merge runs only if the watch exits 0)');
@@ -180,6 +190,48 @@ if (skip.status === 0) {
 }
 if (skip.status !== 1) {
   fail('skip check', formatCommand(skipStep), 'fix the git error shown above, then run again.', skip.error);
+}
+
+// Real-work guard: refuse if a non-demo change to the three folders merged since the tag.
+// Nothing has been created yet, so every failure here changed nothing.
+const guardStep = guardLog(tag);
+const guardGitNext = 'nothing was changed. Fix the git error, then run again.';
+const logRes = runCapture(guardStep);
+if (logRes.status !== 0) {
+  fail('guard', formatCommand(guardStep), guardGitNext, logRes.error);
+}
+// Demo merges (spec-*, reset-demo-*) need no diff. Every other entry is checked for the folders.
+const guardEntries = parseGuardLog(logRes.stdout).map((entry) => {
+  if (isDemoMerge(entry)) return { ...entry, touched: false };
+  const touchStep = guardTouches(entry.sha);
+  const touchRes = runCapture(touchStep);
+  if (touchRes.status !== 0 && touchRes.status !== 1) {
+    fail('guard', formatCommand(touchStep), guardGitNext, touchRes.error);
+  }
+  return { ...entry, touched: touchRes.status === 1 };
+});
+const guardBad = guardProblems(guardEntries);
+if (guardBad.length === 0) {
+  console.log(`Guard: every change to site, specs or tests since ${tag} is demo work.`);
+} else {
+  console.log(`Real (non-demo) changes to site, specs or tests since ${tag}:`);
+  for (const bad of guardBad) {
+    const short = bad.sha.slice(0, 7);
+    const parsed = parseMergeSubject(bad.subject);
+    console.log(parsed
+      ? `  PR #${parsed.pr} from ${parsed.branch} (${short}): ${bad.subject}`
+      : `  ${short} (not a PR merge): ${bad.subject}`);
+  }
+  // Tag advice: one change, or several (the newest merge holds them all).
+  const advice = guardAdvice(guardEntries, guardBad, tag);
+  const which = guardBad.length === 1
+    ? 'That change merged while the board was at the baseline, so make it the new baseline.'
+    : 'Those changes merged while the board was at the baseline, so make the newest one the new baseline.';
+  const guardNext = advice.kind === 'tag'
+    ? `nothing was changed. ${which} Run these two commands, then run npm run demo:reset again:`
+      + advice.commands.map((c) => '\n    ' + c).join('')
+    : `nothing was changed. Demo work and real work are mixed on main since ${tag}. Revert only the spec PR by hand (README, "Manual reset (fallback)"), then tag that reset merge as the next baseline (README, "Baseline tags").`;
+  fail('guard', formatCommand(guardStep), guardNext);
 }
 
 const branchNext = `you may be on "${branch}" or main. Check "git status -sb", fix the error, then run again (delete a leftover branch yourself).`;
