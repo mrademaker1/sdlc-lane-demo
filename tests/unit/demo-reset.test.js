@@ -15,6 +15,7 @@ const plan = await import(pathToFileURL(join(REPO, 'scripts', 'demo-reset-plan.m
 const {
   TAG_PATTERN, PATHS, pickBaselineTag, parseArgs, branchName, steps, preflight, skipCheck,
   aheadCheck, resetCheck, fetchTags, branchExists, shouldMerge, prNumberFromUrl, isNoreply, nextDemoText, formatCommand,
+  guardLog, parseGuardLog, parseMergeSubject, isDemoMerge, guardTouches, guardProblems, nextTagName, guardAdvice,
 } = plan;
 
 const BRANCH = 'reset-demo-20261214-1641';
@@ -178,7 +179,7 @@ test('shouldMerge is true only for the number 0', () => {
 function allSources() {
   return [
     ...steps(BRANCH, TAG), ...preflight(), skipCheck(TAG), aheadCheck(), resetCheck(TAG),
-    fetchTags(), branchExists(BRANCH),
+    fetchTags(), branchExists(BRANCH), guardLog(TAG), guardTouches('abc123'),
   ];
 }
 
@@ -429,4 +430,256 @@ test('runner rejects an unknown argument with Usage', () => {
   const r = runner(['--bogus']);
   assert.notEqual(r.code, 0);
   assert.match(r.out, /Usage:/);
+});
+
+// ---------- 4. Real-work guard: pure helpers ----------
+
+// Proves: the two guard git commands have the exact shape the runner and tests rely on.
+test('guardLog and guardTouches have the exact shape', () => {
+  assert.deepEqual(guardLog('demo-baseline-3'), {
+    name: 'guard',
+    cmd: 'git',
+    args: ['log', '--first-parent', '--reverse', '--format=%H%x09%P%x09%s', 'demo-baseline-3..HEAD'],
+  });
+  assert.deepEqual(guardTouches('abc123'), {
+    name: 'guard touches',
+    cmd: 'git',
+    args: ['diff', '--quiet', 'abc123^1', 'abc123', '--', 'site', 'specs', 'tests'],
+  });
+});
+
+// Proves: parseGuardLog reads sha, parents and subject, ignores blanks, keeps tabs in the subject.
+test('parseGuardLog: merge and plain commit, trailing newline, blank line', () => {
+  const out = [
+    'aaa111\tp1 p2\tMerge pull request #5 from example-owner/spec-x',
+    '',
+    'bbb222\tp3\tFix a thing',
+    '',
+  ].join('\n');
+  assert.deepEqual(parseGuardLog(out), [
+    { sha: 'aaa111', parents: ['p1', 'p2'], subject: 'Merge pull request #5 from example-owner/spec-x' },
+    { sha: 'bbb222', parents: ['p3'], subject: 'Fix a thing' },
+  ]);
+});
+
+test('parseGuardLog: a subject with a tab keeps everything after the second tab', () => {
+  assert.deepEqual(parseGuardLog('ccc333\tp1\tone\ttwo\tthree\n'), [
+    { sha: 'ccc333', parents: ['p1'], subject: 'one\ttwo\tthree' },
+  ]);
+});
+
+test('parseGuardLog: empty output gives an empty list, no parents gives an empty array', () => {
+  assert.deepEqual(parseGuardLog(''), []);
+  assert.deepEqual(parseGuardLog('ddd444\t\troot commit\n'), [
+    { sha: 'ddd444', parents: [], subject: 'root commit' },
+  ]);
+});
+
+// Proves: only GitHub's merge subject parses, and the branch keeps any slash.
+test('parseMergeSubject: GitHub subject gives pr and branch', () => {
+  assert.deepEqual(parseMergeSubject('Merge pull request #34 from example-owner/reset-demo-20261216-0300'), {
+    pr: 34,
+    branch: 'reset-demo-20261216-0300',
+  });
+});
+
+test('parseMergeSubject: a branch containing a slash keeps everything after the first slash', () => {
+  assert.deepEqual(parseMergeSubject('Merge pull request #7 from example-owner/feature/sub-part'), {
+    pr: 7,
+    branch: 'feature/sub-part',
+  });
+});
+
+test('parseMergeSubject: other subjects give null', () => {
+  assert.equal(parseMergeSubject("Merge branch 'x'"), null);
+  assert.equal(parseMergeSubject(''), null);
+  assert.equal(parseMergeSubject('Merge pull request 34 from example-owner/spec-x'), null);
+});
+
+// Proves: only a 2-parent GitHub merge from spec-* or reset-demo-* counts as demo work.
+function entryFor(branch, parents = ['p1', 'p2']) {
+  return { sha: 'sha-' + branch, parents, subject: `Merge pull request #1 from example-owner/${branch}` };
+}
+
+test('isDemoMerge: spec-* and reset-demo-* merges are demo work', () => {
+  assert.equal(isDemoMerge(entryFor('spec-014-due-date')), true);
+  assert.equal(isDemoMerge(entryFor('reset-demo-20261216-0300')), true);
+});
+
+test('isDemoMerge: other branches, look-alikes, one parent and unparseable subjects are not', () => {
+  assert.equal(isDemoMerge(entryFor('feature-x')), false);
+  assert.equal(isDemoMerge(entryFor('xspec-1')), false);
+  assert.equal(isDemoMerge(entryFor('spec-014', ['p1'])), false);
+  assert.equal(isDemoMerge({ sha: 's', parents: ['p1', 'p2'], subject: "Merge branch 'spec-x'" }), false);
+});
+
+// Proves: a touched non-demo entry is a problem (fail closed), a demo merge never is, order is kept.
+function touchedEntry(sha, subject, parents, touched) {
+  return { sha, parents, subject, touched };
+}
+const MERGE = (n, branch) => `Merge pull request #${n} from example-owner/${branch}`;
+
+test('guardProblems: empty input gives an empty list', () => {
+  assert.deepEqual(guardProblems([]), []);
+});
+
+test('guardProblems: touched non-demo merge is reported, untouched one is not', () => {
+  const touchedMerge = touchedEntry('m1', MERGE(1, 'feature-x'), ['a', 'b'], true);
+  const untouchedMerge = touchedEntry('m2', MERGE(2, 'docs-x'), ['a', 'b'], false);
+  assert.deepEqual(guardProblems([touchedMerge, untouchedMerge]), [touchedMerge]);
+});
+
+test('guardProblems: touched direct commit and touched unparseable subject are reported', () => {
+  const direct = touchedEntry('d1', 'Edit a test', ['a'], true);
+  const odd = touchedEntry('u1', "Merge branch 'x'", ['a', 'b'], true);
+  assert.deepEqual(guardProblems([direct, odd]), [direct, odd]);
+});
+
+test('guardProblems: a touched demo merge is not a problem', () => {
+  const demo = touchedEntry('s1', MERGE(3, 'spec-x'), ['a', 'b'], true);
+  const reset = touchedEntry('r1', MERGE(4, 'reset-demo-x'), ['a', 'b'], true);
+  assert.deepEqual(guardProblems([demo, reset]), []);
+});
+
+test('guardProblems: input order is kept', () => {
+  const p1 = touchedEntry('p1', MERGE(5, 'feature-a'), ['a', 'b'], true);
+  const ok = touchedEntry('o1', MERGE(6, 'spec-x'), ['a', 'b'], true);
+  const p2 = touchedEntry('p2', 'Direct edit', ['a'], true);
+  assert.deepEqual(guardProblems([p1, ok, p2]), [p1, p2]);
+});
+
+// Proves: nextTagName counts numerically and rejects names that are not baseline tags.
+test('nextTagName: plain, numbered, and two-digit rollover', () => {
+  assert.equal(nextTagName('demo-baseline'), 'demo-baseline-2');
+  assert.equal(nextTagName('demo-baseline-3'), 'demo-baseline-4');
+  assert.equal(nextTagName('demo-baseline-9'), 'demo-baseline-10');
+});
+
+test('nextTagName: a bad name throws', () => {
+  assert.throws(() => nextTagName('other'));
+  assert.throws(() => nextTagName('demo-baseline-x'));
+});
+
+// Proves: guardAdvice tags the newest real change when the board was at the baseline,
+// and says "manual" when a real change merged while a spec was live.
+const ADVICE_TAG = 'demo-baseline-3';
+const specMerge = () => touchedEntry('spec1', MERGE(10, 'spec-014-due-date'), ['a', 'b'], false);
+const resetMerge = () => touchedEntry('reset1', MERGE(11, 'reset-demo-20261216-0300'), ['a', 'b'], false);
+const realMerge = (sha) => touchedEntry(sha, MERGE(12, 'feature-x'), ['a', 'b'], true);
+
+function adviceFor(entries) {
+  return guardAdvice(entries, guardProblems(entries), ADVICE_TAG);
+}
+
+test('guardAdvice: spec, reset, then a real change gives a tag at that change', () => {
+  assert.deepEqual(adviceFor([specMerge(), resetMerge(), realMerge('real1')]), {
+    kind: 'tag',
+    tag: 'demo-baseline-4',
+    sha: 'real1',
+    commands: ['git tag demo-baseline-4 real1', 'git push origin demo-baseline-4'],
+  });
+});
+
+test('guardAdvice: spec then a real change (no reset between) is manual', () => {
+  assert.deepEqual(adviceFor([specMerge(), realMerge('real1')]), { kind: 'manual' });
+});
+
+test('guardAdvice: a real change alone gives a tag at that change', () => {
+  const a = adviceFor([realMerge('real1')]);
+  assert.equal(a.kind, 'tag');
+  assert.equal(a.tag, 'demo-baseline-4');
+  assert.equal(a.sha, 'real1');
+});
+
+test('guardAdvice: two real changes after a reset tag the newest', () => {
+  const a = adviceFor([resetMerge(), realMerge('real1'), realMerge('real2')]);
+  assert.equal(a.kind, 'tag');
+  assert.equal(a.sha, 'real2');
+  assert.deepEqual(a.commands, ['git tag demo-baseline-4 real2', 'git push origin demo-baseline-4']);
+});
+
+test('guardAdvice: real change, spec, reset, real change tags the last one', () => {
+  const a = adviceFor([realMerge('real1'), specMerge(), resetMerge(), realMerge('real2')]);
+  assert.equal(a.kind, 'tag');
+  assert.equal(a.sha, 'real2');
+});
+
+// ---------- 5. Real-work guard: in a temp git repo ----------
+
+// Make a branch off main with one change, then merge it into main with a GitHub-style message.
+function mergeBranch(dir, n, branch, rel) {
+  assert.equal(git(dir, ['switch', '-q', '-c', branch, 'main']).code, 0);
+  put(dir, rel, `${branch}\n`);
+  assert.equal(git(dir, ['add', rel]).code, 0);
+  const c = git(dir, ['commit', '-q', '-m', `work on ${branch}`]);
+  assert.equal(c.code, 0, c.out);
+  assert.equal(git(dir, ['switch', '-q', 'main']).code, 0);
+  const m = git(dir, ['merge', '--no-ff', '-q', '-m', `Merge pull request #${n} from example-owner/${branch}`, branch]);
+  assert.equal(m.code, 0, m.out);
+  return git(dir, ['rev-parse', 'HEAD']).out.trim();
+}
+
+// Do what the runner does: run guardLog, parse it, run guardTouches for non-demo entries only.
+function guardEntries(dir, tag) {
+  const log = guardLog(tag);
+  const r = spawnSync(log.cmd, log.args, { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return parseGuardLog(r.stdout).map((e) => {
+    if (isDemoMerge(e)) return { ...e, touched: false };
+    const t = guardTouches(e.sha);
+    const tr = spawnSync(t.cmd, t.args, { cwd: dir, encoding: 'utf8' });
+    assert.ok(tr.status === 0 || tr.status === 1, `guard touches failed: ${tr.stderr}`);
+    return { ...e, touched: tr.status === 1 };
+  });
+}
+
+// Proves: with real merges in a repo, exactly the non-demo merge that touched the folders is a problem,
+// and the advice is a tag at that merge.
+test('guard in a repo: only the touching non-demo merge is a problem, advice tags it', () => {
+  withBaselineRepo((dir) => {
+    mergeBranch(dir, 1, 'spec-x', 'site/spec-x.txt');
+    mergeBranch(dir, 2, 'reset-demo-x', 'site/reset.txt');
+    mergeBranch(dir, 3, 'docs-x', 'README.md');
+    const featureSha = mergeBranch(dir, 4, 'feature-x', 'tests/feature.txt');
+
+    const entries = guardEntries(dir, 'demo-baseline');
+    assert.equal(entries.length, 4);
+    const problems = guardProblems(entries);
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0].sha, featureSha);
+
+    const advice = guardAdvice(entries, problems, 'demo-baseline');
+    assert.equal(advice.kind, 'tag');
+    assert.equal(advice.sha, featureSha);
+    assert.equal(advice.tag, 'demo-baseline-2');
+  });
+});
+
+// Proves: demo merges and a docs-only merge produce no problems.
+test('guard in a repo: spec, reset and docs-only merges give no problems', () => {
+  withBaselineRepo((dir) => {
+    mergeBranch(dir, 1, 'spec-x', 'site/spec-x.txt');
+    mergeBranch(dir, 2, 'reset-demo-x', 'site/reset.txt');
+    mergeBranch(dir, 3, 'docs-x', 'README.md');
+    assert.deepEqual(guardProblems(guardEntries(dir, 'demo-baseline')), []);
+  });
+});
+
+// ---------- 6. Real-work guard: runner dry run ----------
+
+// Proves: --dry-run prints the guard line after the skip check, still changes nothing.
+test('runner --dry-run prints the guard line after the skip check and changes nothing', () => {
+  const before = porcelain();
+  const r = runner(['--dry-run']);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(porcelain(), before, 'git status changed during dry run');
+
+  const guardLine = r.stdout.split('\n').find((l) => l.includes('[guard]'));
+  assert.ok(guardLine, 'guard line missing');
+  assert.ok(guardLine.includes('git log --first-parent'), guardLine);
+  assert.ok(guardLine.includes(formatCommand(guardLog('<tag>'))), guardLine);
+
+  const iSkip = r.stdout.indexOf(formatCommand(skipCheck('<tag>')));
+  const iGuard = r.stdout.indexOf('[guard]');
+  assert.ok(iSkip >= 0 && iSkip < iGuard, 'order: skip check, then guard');
 });
