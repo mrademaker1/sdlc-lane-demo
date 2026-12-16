@@ -18,15 +18,27 @@ export function getCard(cards, id) {
   return cards.find((c) => c.id === id);
 }
 
-// Return a NEW list with the card's title and description updated.
+// Return a NEW list with the card's title, description and due date updated.
+// dueDate is stored as YYYY-MM-DD. A blank or missing dueDate removes it from the card.
 // Throws on a blank title or an unknown id. Never mutates the input.
 export function updateCard(cards, id, changes) {
   if (!getCard(cards, id)) throw new Error(`No card with id ${id}`);
   const title = (changes.title ?? '').trim();
   if (title === '') throw new Error('Title is required');
-  return cards.map((c) =>
-    c.id === id
-      ? { ...c, title, description: (changes.description ?? '').trim() }
-      : c,
-  );
+  const dueDate = (changes.dueDate ?? '').trim();
+  return cards.map((c) => {
+    if (c.id !== id) return c;
+    const updated = { ...c, title, description: (changes.description ?? '').trim() };
+    delete updated.dueDate;
+    if (dueDate !== '') updated.dueDate = dueDate;
+    return updated;
+  });
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Format YYYY-MM-DD as "D Mon" (for example "3 Dec"). Splits the string, so no Date and no time-zone shift.
+export function formatDueDate(dueDate) {
+  const [, month, day] = dueDate.split('-');
+  return `${Number(day)} ${MONTHS[Number(month) - 1]}`;
 }
